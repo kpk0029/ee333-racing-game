@@ -19,14 +19,18 @@ namespace RacingGame.Controller.Loop;
 /// </remarks>
 public sealed class GameLoop
 {
-    /// <summary>60 simulation steps per second.</summary>
-    public const double DefaultStepSeconds = 1.0 / 60.0;
+    /// <summary>How many simulation steps make one second.</summary>
+    public const int DefaultStepsPerSecond = 60;
+
+    /// <summary>The length of one step at <see cref="DefaultStepsPerSecond"/>: 1/60 s.</summary>
+    public const double DefaultStepSeconds = 1.0 / DefaultStepsPerSecond;
 
     /// <summary>The most real time a single <see cref="Advance"/> call will account for.</summary>
     public const double DefaultMaxElapsedSeconds = 0.25;
 
     // Lets a remainder that is one rounding error short of a full step still count,
-    // so that 0.25 s of 1/60 s steps is always exactly 15 steps.
+    // so that 0.25 s of 1/60 s steps is always exactly 15 steps. Every conversion between
+    // seconds and steps goes through this class, so this is the only such allowance.
     private const double Tolerance = 1e-9;
 
     private readonly Action<double> _step;
@@ -77,6 +81,18 @@ public sealed class GameLoop
 
     /// <summary>Simulated time since construction or the last <see cref="Reset"/>, in seconds.</summary>
     public double SimulatedSeconds => TotalSteps * StepSeconds;
+
+    /// <summary>
+    /// How many steps it takes to cover a length of time. 3 s is 180 steps; a time that ends
+    /// between two steps is rounded up, so it is never cut short.
+    /// </summary>
+    public long StepsToCover(double seconds) => (long)Math.Ceiling((seconds / StepSeconds) - Tolerance);
+
+    /// <summary>
+    /// How many whole steps fit inside a length of time. 90 s holds 5400 steps; a part of a
+    /// step left over at the end does not count.
+    /// </summary>
+    public long WholeStepsWithin(double seconds) => (long)Math.Floor((seconds / StepSeconds) + Tolerance);
 
     /// <summary>
     /// Accounts for <paramref name="elapsedSeconds"/> of real time and runs the steps it covers.

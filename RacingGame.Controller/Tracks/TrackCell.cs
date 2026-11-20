@@ -1,4 +1,4 @@
-namespace RacingGame.Controller.Persistence;
+namespace RacingGame.Controller.Tracks;
 
 /// <summary>What one grid cell of a track is.</summary>
 public enum TrackCell

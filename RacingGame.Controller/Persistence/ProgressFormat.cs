@@ -11,7 +11,7 @@ namespace RacingGame.Controller.Persistence;
 /// <code>
 /// {
 ///   "version": 1,
-///   "highestUnlockedLevel": 2,
+///   "highestEarnedLevel": 2,
 ///   "bestTimes": {
 ///     "1": 61.25
 ///   }
@@ -26,13 +26,8 @@ internal static class ProgressFormat
     public const int Version = 1;
 
     public const string VersionField = "version";
-    public const string HighestUnlockedField = "highestUnlockedLevel";
+    public const string HighestEarnedField = "highestEarnedLevel";
     public const string BestTimesField = "bestTimes";
-
-    /// <summary>The field reported when the text is not a JSON object.</summary>
-    public const string JsonField = "json";
-
-    private const int LongestNameShown = 32;
 
     /// <summary>The text of a progress file. The same progress always gives the same text, on every system.</summary>
     public static string Write(SavedProgress progress)
@@ -44,7 +39,7 @@ internal static class ProgressFormat
         {
             writer.WriteStartObject();
             writer.WriteNumber(VersionField, Version);
-            writer.WriteNumber(HighestUnlockedField, progress.HighestUnlockedLevel);
+            writer.WriteNumber(HighestEarnedField, progress.HighestEarnedLevel);
             writer.WriteStartObject(BestTimesField);
             foreach ((int level, double seconds) in progress.BestTimes)
             {
@@ -66,6 +61,19 @@ internal static class ProgressFormat
     {
         ArgumentNullException.ThrowIfNull(json);
 
+        try
+        {
+            return ReadChecked(json, levelCount);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // The text parsed as JSON but a name or a value in it could not be read.
+            throw new ProgressFormatException(JsonText.JsonField, JsonText.UnreadableText(ex), ex);
+        }
+    }
+
+    private static SavedProgress ReadChecked(string json, int levelCount)
+    {
         JsonDocument document;
         try
         {
@@ -73,7 +81,7 @@ internal static class ProgressFormat
         }
         catch (JsonException ex)
         {
-            throw new ProgressFormatException(JsonField, "The file is not valid JSON. " + ex.Message, ex);
+            throw new ProgressFormatException(JsonText.JsonField, "The file is not valid JSON. " + ex.Message, ex);
         }
 
         using (document)
@@ -82,7 +90,7 @@ internal static class ProgressFormat
             if (root.ValueKind != JsonValueKind.Object)
             {
                 throw new ProgressFormatException(
-                    JsonField, $"The top level must be a JSON object, but it is {TrackFields.Describe(root)}.");
+                    JsonText.JsonField, $"The top level must be a JSON object, but it is {JsonText.Describe(root)}.");
             }
 
             var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
@@ -90,7 +98,7 @@ internal static class ProgressFormat
             {
                 if (!fields.TryAdd(property.Name, property.Value))
                 {
-                    throw new ProgressFormatException(Shorten(property.Name), "The field appears more than once.");
+                    throw new ProgressFormatException(JsonText.Shorten(property.Name), "The field appears more than once.");
                 }
             }
 
@@ -107,12 +115,12 @@ internal static class ProgressFormat
                 throw new ProgressFormatException(VersionField, $"Must be {Version} (found {version}).");
             }
 
-            int highestUnlocked = RequireWhole(fields, HighestUnlockedField);
-            if (highestUnlocked < 1 || highestUnlocked > levelCount)
+            int highestEarned = RequireWhole(fields, HighestEarnedField);
+            if (highestEarned < 1 || highestEarned > levelCount)
             {
                 throw new ProgressFormatException(
-                    HighestUnlockedField,
-                    $"Must be between 1 and {levelCount}, the number of levels (found {highestUnlocked}).");
+                    HighestEarnedField,
+                    $"Must be between 1 and {levelCount}, the number of levels (found {highestEarned}).");
             }
 
             JsonElement bestTimes = Require(fields, BestTimesField);
@@ -120,23 +128,23 @@ internal static class ProgressFormat
             {
                 throw new ProgressFormatException(
                     BestTimesField,
-                    $"Must be an object holding one best time per finished level, but it is {TrackFields.Describe(bestTimes)}.");
+                    $"Must be an object holding one best time per finished level, but it is {JsonText.Describe(bestTimes)}.");
             }
 
-            return new SavedProgress(highestUnlocked, ReadBestTimes(bestTimes, highestUnlocked, levelCount));
+            return new SavedProgress(highestEarned, ReadBestTimes(bestTimes, highestEarned, levelCount));
         }
     }
 
-    private static Dictionary<int, double> ReadBestTimes(JsonElement bestTimes, int highestUnlocked, int levelCount)
+    private static Dictionary<int, double> ReadBestTimes(JsonElement bestTimes, int highestEarned, int levelCount)
     {
         var seconds = new Dictionary<int, double>();
         foreach (JsonProperty entry in bestTimes.EnumerateObject())
         {
-            string field = BestTimesField + "." + Shorten(entry.Name);
+            string field = BestTimesField + "." + JsonText.Shorten(entry.Name);
             if (!TryReadLevelNumber(entry.Name, out int level))
             {
                 throw new ProgressFormatException(
-                    field, $"\"{Shorten(entry.Name)}\" is not a level number. Levels are written as 1 to {levelCount}.");
+                    field, $"\"{JsonText.Shorten(entry.Name)}\" is not a level number. Levels are written as 1 to {levelCount}.");
             }
 
             if (level > levelCount)
@@ -153,25 +161,25 @@ internal static class ProgressFormat
             if (value.ValueKind != JsonValueKind.Number)
             {
                 throw new ProgressFormatException(
-                    field, $"Must be a time in seconds, but it is {TrackFields.Describe(value)}.");
+                    field, $"Must be a time in seconds, but it is {JsonText.Describe(value)}.");
             }
 
             if (!value.TryGetDouble(out double time) || !double.IsFinite(time))
             {
-                throw new ProgressFormatException(field, $"Must be an ordinary number (found {TrackFields.Raw(value)}).");
+                throw new ProgressFormatException(field, $"Must be an ordinary number (found {JsonText.Raw(value)}).");
             }
 
             if (!(time > 0))
             {
-                throw new ProgressFormatException(field, $"Must be greater than 0 (found {TrackFields.Format(time)}).");
+                throw new ProgressFormatException(field, $"Must be greater than 0 (found {JsonText.Format(time)}).");
             }
 
-            // A level can only be finished once it is unlocked.
-            if (level > highestUnlocked)
+            // Finishing a level earns the one after it, so a best time never sits above the highest level earned.
+            if (level > highestEarned)
             {
                 throw new ProgressFormatException(
                     field,
-                    $"Level {level} has a best time but {HighestUnlockedField} says only levels 1 to {highestUnlocked} are unlocked.");
+                    $"Level {level} has a best time but {HighestEarnedField} says only levels 1 to {highestEarned} have been earned.");
             }
 
             seconds.Add(level, time);
@@ -200,7 +208,7 @@ internal static class ProgressFormat
         JsonElement value = Require(fields, field);
         if (value.ValueKind != JsonValueKind.Number)
         {
-            throw new ProgressFormatException(field, $"Must be a whole number, but it is {TrackFields.Describe(value)}.");
+            throw new ProgressFormatException(field, $"Must be a whole number, but it is {JsonText.Describe(value)}.");
         }
 
         if (!value.TryGetDouble(out double number)
@@ -208,7 +216,7 @@ internal static class ProgressFormat
             || number != Math.Floor(number)
             || Math.Abs(number) > int.MaxValue)
         {
-            throw new ProgressFormatException(field, $"Must be a whole number (found {TrackFields.Raw(value)}).");
+            throw new ProgressFormatException(field, $"Must be a whole number (found {JsonText.Raw(value)}).");
         }
 
         return (int)number;
@@ -235,9 +243,6 @@ internal static class ProgressFormat
 
         return true;
     }
-
-    private static string Shorten(string name) =>
-        name.Length <= LongestNameShown ? name : name.Substring(0, LongestNameShown) + "...";
 }
 
 /// <summary>The text of a progress file failed a check.</summary>
@@ -250,7 +255,10 @@ internal sealed class ProgressFormatException : Exception
         Reason = reason;
     }
 
-    /// <summary>The field at fault. <c>json</c> means the text is not a JSON object; <c>file</c> means it could not be read.</summary>
+    /// <summary>
+    /// The field at fault. <c>json</c> means the text is not a JSON object or holds text that cannot be
+    /// read; <c>file</c> means the file is larger than a progress file can be.
+    /// </summary>
     public string Field { get; }
 
     /// <summary>What is wrong, as a sentence.</summary>

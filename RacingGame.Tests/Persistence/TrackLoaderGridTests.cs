@@ -1,9 +1,13 @@
 using RacingGame.Controller.Persistence;
+using RacingGame.Controller.Tracks;
 using RacingGame.Tests.TestDoubles;
 
 namespace RacingGame.Tests.Persistence;
 
-/// <summary>The grid: shape, characters, start/finish line, start cell, checkpoints and reachability.</summary>
+/// <summary>
+/// The grid: shape, characters, start/finish line, start cell, checkpoints, reachability, and
+/// lines that reach across the road.
+/// </summary>
 public class TrackLoaderGridTests
 {
     private static TrackLoadResult Parse(TrackFileBuilder file) => new TrackLoader().Parse(file.Build(), "test.json");
@@ -286,5 +290,157 @@ public class TrackLoaderGridTests
             "########")).Track;
 
         Assert.Equal(2, track.CheckpointCount);
+    }
+
+    // ----- lines reach across the road
+
+    [Fact]
+    public void StartFinishLineShorterThanTheRoad_IsAnError()
+    {
+        // The road is two cells wide here and the line covers only one of them.
+        string[] rows = (string[])TrackFileBuilder.WideGrid.Clone();
+        rows[2] = "#........#";
+
+        TrackValidationException error = Fail(TrackFileBuilder.Wide().Grid(rows));
+
+        Assert.Equal("grid", error.Field);
+        Assert.StartsWith("The start/finish line (S) can be driven around", error.Reason);
+        Assert.Contains("wall to wall", error.Reason);
+    }
+
+    [Fact]
+    public void CheckpointShorterThanTheRoad_NamesTheCheckpointAndTheWayAroundIt()
+    {
+        string[] rows = (string[])TrackFileBuilder.WideGrid.Clone();
+        rows[5] = "#........#"; // checkpoint 2 is now the single cell (4,6)
+
+        TrackValidationException error = Fail(TrackFileBuilder.Wide().Grid(rows));
+
+        Assert.Equal("grid", error.Field);
+        Assert.StartsWith("Checkpoint 2 can be driven around", error.Reason);
+
+        // The road on its left and the road on its right join up through the lane above it.
+        Assert.Contains("(col 3, row 6)", error.Reason);
+        Assert.Contains("(col 5, row 6)", error.Reason);
+    }
+
+    [Fact]
+    public void LineThatStopsOneCellShortOfTheWall_IsAnError()
+    {
+        // A road three cells wide with a line across only two of them.
+        TrackValidationException error = Fail(new TrackFileBuilder()
+            .Grid(
+                "##########",
+                "#..S..1..#",
+                "#..S..1..#",
+                "#.....1..#",
+                "#..###...#",
+                "#..###...#",
+                "#........#",
+                "##########")
+            .Start(4, 1, 0));
+
+        Assert.Equal("grid", error.Field);
+        Assert.StartsWith("The start/finish line (S) can be driven around", error.Reason);
+    }
+
+    [Fact]
+    public void LineLaidAlongOneLaneOfAWiderRoad_IsAnError()
+    {
+        string[] rows = (string[])TrackFileBuilder.WideGrid.Clone();
+        rows[1] = "#..SS....#";
+        rows[2] = "#........#";
+
+        TrackValidationException error = Fail(TrackFileBuilder.Wide().Grid(rows).Start(6, 1, 0));
+
+        Assert.Equal("grid", error.Field);
+        Assert.StartsWith("The start/finish line (S) can be driven around", error.Reason);
+    }
+
+    [Fact]
+    public void LineInACornerOfANarrowRoad_IsAccepted()
+    {
+        // Checkpoint 1 of the small grid sits in a corner: road to its left and road below it,
+        // which meet nowhere but through the checkpoint itself.
+        TrackDefinition track = Parse(new TrackFileBuilder()).Track;
+
+        Assert.Equal(new[] { new GridPosition(6, 1) }, track.CheckpointCells(1));
+    }
+
+    [Fact]
+    public void LineAtADeadEnd_IsAccepted()
+    {
+        // Checkpoint 2 has road on one side only. There is nothing to drive around.
+        TrackDefinition track = Parse(new TrackFileBuilder()
+            .Grid(
+                "######",
+                "#S.12#",
+                "######")
+            .Start(2, 1, 0)).Track;
+
+        Assert.Equal(2, track.CheckpointCount);
+    }
+
+    [Fact]
+    public void LineAcrossAWideRoadRightBesideABend_IsAccepted()
+    {
+        // The two-cell lines of the wide grid sit next to its corners, where road touches the
+        // line's end only diagonally.
+        TrackDefinition track = Parse(TrackFileBuilder.Wide()).Track;
+
+        Assert.Equal(2, track.StartLineCells.Count);
+        Assert.Equal(2, track.CheckpointCount);
+    }
+
+    [Fact]
+    public void LineThatCannotBeReached_IsReportedBeforeOneThatCanBeDrivenAround()
+    {
+        // Checkpoint 2 is walled off, and the start/finish line is too short. The first problem found is reported.
+        string[] rows = (string[])TrackFileBuilder.WideGrid.Clone();
+        rows[2] = "#........#";
+        rows[4] = "#..####..#";
+        rows[5] = "#..#2#...#";
+        rows[6] = "#..#2#...#";
+
+        TrackValidationException error = Fail(TrackFileBuilder.Wide().Grid(rows));
+
+        Assert.Contains("cannot be reached", error.Reason);
+    }
+
+    [Fact]
+    public void LineInTheOuterCornerOfAWideBend_IsAnError()
+    {
+        // Checkpoint 1 is the single cell in the top right corner of a road two cells wide. It
+        // has road on two sides, and that road joins up without going through it.
+        string[] rows = (string[])TrackFileBuilder.WideGrid.Clone();
+        rows[1] = "#..S....1#";
+        rows[3] = "#..####..#";
+
+        TrackValidationException error = Fail(TrackFileBuilder.Wide().Grid(rows));
+
+        Assert.Equal("grid", error.Field);
+        Assert.StartsWith("Checkpoint 1 can be driven around", error.Reason);
+        Assert.Contains("(col 8, row 2)", error.Reason);
+        Assert.Contains("(col 7, row 1)", error.Reason);
+    }
+
+    [Fact]
+    public void LineAcrossTheRoadWhereItTurnsStraightAfter_IsAccepted()
+    {
+        // The road below the end of checkpoint 1 belongs to the same side as the road on its
+        // right: the bend starts there. The line still parts what is before it from what is after.
+        TrackDefinition track = Parse(new TrackFileBuilder()
+            .Grid(
+                "##########",
+                "#..S..1..#",
+                "#..S..1..#",
+                "#..S..1..#",
+                "#..###...#",
+                "#..###...#",
+                "#....2...#",
+                "##########")
+            .Start(4, 1, 0)).Track;
+
+        Assert.Equal(3, track.CheckpointCells(1).Count);
     }
 }

@@ -1,7 +1,7 @@
-namespace RacingGame.Controller.Persistence;
+namespace RacingGame.Controller.Tracks;
 
 /// <summary>
-/// The validated content of one track file. Only <see cref="TrackLoader"/> creates these, so an
+/// The validated content of one track file. Only <see cref="Persistence.TrackLoader"/> creates these, so an
 /// instance always satisfies every validation rule. It never changes after loading.
 /// </summary>
 /// <remarks>

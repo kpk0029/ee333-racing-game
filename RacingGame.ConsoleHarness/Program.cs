@@ -20,6 +20,7 @@ internal static class Program
         RunScriptedInput();
         Console.WriteLine();
         bool realTimeOk = RunRealTime();
+        bool stopInsideOk = RunStopFromInsideATick();
         Console.WriteLine();
         bool sessionOk = ControllerSession.Run();
         Console.WriteLine();
@@ -27,7 +28,7 @@ internal static class Program
         Console.WriteLine();
         bool progressOk = ProgressReport.Run();
 
-        return realTimeOk && sessionOk && tracksOk && progressOk ? 0 : 1;
+        return realTimeOk && stopInsideOk && sessionOk && tracksOk && progressOk ? 0 : 1;
     }
 
     /// <summary>
@@ -153,6 +154,52 @@ internal static class Program
         Console.WriteLine(ok
             ? "  OK: simulated time tracks the real clock."
             : $"  PROBLEM: simulated time is {drift:0.000} s away from the real clock.");
+
+        return ok;
+    }
+
+    /// <summary>
+    /// A game controller stops its tick source from inside a tick, at the moment a race ends.
+    /// Checks that the real-clock source stops there and then and can be started again.
+    /// </summary>
+    private static bool RunStopFromInsideATick()
+    {
+        const int StopOnTick = 3;
+        TimeSpan patience = TimeSpan.FromSeconds(2);
+
+        int ticks = 0;
+        using var stopped = new ManualResetEventSlim();
+        using var tickedAgain = new ManualResetEventSlim();
+        using var tickSource = new StopwatchTickSource(60.0);
+        tickSource.Tick += (_, _) =>
+        {
+            int count = Interlocked.Increment(ref ticks);
+            if (count == StopOnTick)
+            {
+                tickSource.Stop();
+                stopped.Set();
+            }
+            else if (count > StopOnTick)
+            {
+                tickedAgain.Set();
+            }
+        };
+
+        tickSource.Start();
+        bool stoppedInTime = stopped.Wait(patience);
+
+        // Long enough for several more ticks, none of which should come.
+        Thread.Sleep(TimeSpan.FromSeconds(0.1));
+        bool stayedStopped = Volatile.Read(ref ticks) == StopOnTick && !tickSource.IsRunning;
+
+        tickSource.Start();
+        bool startedAgain = tickedAgain.Wait(patience);
+        tickSource.Stop();
+
+        bool ok = stoppedInTime && stayedStopped && startedAgain;
+        Console.WriteLine(ok
+            ? "  OK: a tick handler can stop the source, and it starts again afterwards."
+            : $"  PROBLEM: stopped from inside a tick: {stoppedInTime}, stayed stopped: {stayedStopped}, started again: {startedAgain}.");
 
         return ok;
     }

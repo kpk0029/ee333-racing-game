@@ -12,7 +12,7 @@ public class RaceSnapshotTests
         CurrentLap = 1,
         TotalLaps = 3,
         ElapsedSeconds = elapsedSeconds,
-        CarHeading = carHeading,
+        CarHeadingRadians = carHeading,
     };
 
     [Fact]

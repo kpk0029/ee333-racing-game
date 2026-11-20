@@ -88,6 +88,9 @@ public sealed class TrackLoaderFileTests : IDisposable
         Assert.Equal(TrackLoader.FileField, error.Field);
         Assert.Contains("could not be read", error.Reason);
         Assert.NotNull(error.InnerException);
+
+        // The view may show this to the player as it is, and the folder is under the player's own name.
+        Assert.DoesNotContain(_folder.FullPath, error.Message);
     }
 
     [Fact]

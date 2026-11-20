@@ -1,4 +1,4 @@
-namespace RacingGame.Controller.Persistence;
+namespace RacingGame.Controller.Tracks;
 
 /// <summary>The characters a track grid is drawn with.</summary>
 internal static class TrackSymbols

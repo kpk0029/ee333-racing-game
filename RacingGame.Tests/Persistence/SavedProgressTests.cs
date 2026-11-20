@@ -11,7 +11,7 @@ public class SavedProgressTests
     [Fact]
     public void Fresh_IsLevelOneUnlockedAndNothingFinished()
     {
-        Assert.Equal(1, SavedProgress.Fresh.HighestUnlockedLevel);
+        Assert.Equal(1, SavedProgress.Fresh.HighestEarnedLevel);
         Assert.Empty(SavedProgress.Fresh.BestTimes);
         Assert.Null(SavedProgress.Fresh.BestTimeFor(1));
     }
@@ -21,7 +21,7 @@ public class SavedProgressTests
     {
         var progress = new SavedProgress(3, Times((1, 61.25), (2, 48.5)));
 
-        Assert.Equal(3, progress.HighestUnlockedLevel);
+        Assert.Equal(3, progress.HighestEarnedLevel);
         Assert.Equal(2, progress.BestTimes.Count);
         Assert.Equal(61.25, progress.BestTimeFor(1));
         Assert.Equal(48.5, progress.BestTimeFor(2));
@@ -63,7 +63,7 @@ public class SavedProgressTests
     }
 
     [Fact]
-    public void Constructor_ABestTimeOnTheHighestUnlockedLevel_IsAllowed()
+    public void Constructor_ABestTimeOnTheHighestEarnedLevel_IsAllowed()
     {
         // The last level: finishing it earns nothing further, so it stays the highest.
         var progress = new SavedProgress(5, Times((5, 72.0)));
@@ -74,9 +74,9 @@ public class SavedProgressTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public void Constructor_HighestUnlockedLevelBelowOne_Throws(int highestUnlockedLevel)
+    public void Constructor_HighestEarnedLevelBelowOne_Throws(int highestEarnedLevel)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SavedProgress(highestUnlockedLevel, Times()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SavedProgress(highestEarnedLevel, Times()));
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public class SavedProgressTests
         const string expected =
             "{\n" +
             "  \"version\": 1,\n" +
-            "  \"highestUnlockedLevel\": 3,\n" +
+            "  \"highestEarnedLevel\": 3,\n" +
             "  \"bestTimes\": {\n" +
             "    \"1\": 61.25,\n" +
             "    \"2\": 48.5\n" +
@@ -128,7 +128,7 @@ public class SavedProgressTests
         const string expected =
             "{\n" +
             "  \"version\": 1,\n" +
-            "  \"highestUnlockedLevel\": 1,\n" +
+            "  \"highestEarnedLevel\": 1,\n" +
             "  \"bestTimes\": {}\n" +
             "}\n";
         Assert.Equal(expected, SavedProgress.Fresh.ToJson());

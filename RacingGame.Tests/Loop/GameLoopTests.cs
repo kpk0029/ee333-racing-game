@@ -271,4 +271,59 @@ public class GameLoopTests
         Assert.Equal(1.0 / 60.0, loop.StepSeconds);
         Assert.Equal(0.25, loop.MaxElapsedSeconds);
     }
+
+    // ----- seconds to steps
+
+    [Theory]
+    [InlineData(0.0, 0)]
+    [InlineData(3.0, 180)]
+    [InlineData(0.5, 30)]
+    [InlineData(1.0 / 60.0, 1)]
+    [InlineData(0.01, 1)]   // less than a step still needs a step
+    [InlineData(0.02, 2)]   // a step and a bit needs two
+    [InlineData(90.0, 5400)]
+    [InlineData(4.15, 249)] // the division comes out a hair above 249, which must not make it 250
+    public void StepsToCover_RoundsUpToAWholeStep(double seconds, long expected)
+    {
+        var loop = new GameLoop(_ => { });
+
+        Assert.Equal(expected, loop.StepsToCover(seconds));
+    }
+
+    [Theory]
+    [InlineData(0.0, 0)]
+    [InlineData(90.0, 5400)]
+    [InlineData(45.25, 2715)]
+    [InlineData(1.0 / 60.0, 1)]
+    [InlineData(0.01, 0)]   // not a whole step yet
+    [InlineData(10.01, 600)] // the part of a step at the end does not count
+    [InlineData(4.1, 246)]   // the division comes out a hair below 246, which must not make it 245
+    public void WholeStepsWithin_LeavesOutAPartStepAtTheEnd(double seconds, long expected)
+    {
+        var loop = new GameLoop(_ => { });
+
+        Assert.Equal(expected, loop.WholeStepsWithin(seconds));
+    }
+
+    [Fact]
+    public void StepConversions_UseTheLoopsOwnStepLength()
+    {
+        var loop = new GameLoop(_ => { }, stepSeconds: 0.1);
+
+        Assert.Equal(30, loop.StepsToCover(3.0));
+        Assert.Equal(30, loop.WholeStepsWithin(3.0));
+        Assert.Equal(4, loop.StepsToCover(0.31));
+        Assert.Equal(3, loop.WholeStepsWithin(0.31));
+
+        // 3.0 / 0.1 comes out a hair above 30 and 0.3 / 0.1 a hair below 3. Neither may tip the count.
+        Assert.Equal(3, loop.StepsToCover(0.3));
+        Assert.Equal(3, loop.WholeStepsWithin(0.3));
+    }
+
+    [Fact]
+    public void DefaultStep_IsOneSixtiethOfASecond()
+    {
+        Assert.Equal(60, GameLoop.DefaultStepsPerSecond);
+        Assert.Equal(1.0 / 60.0, GameLoop.DefaultStepSeconds);
+    }
 }

@@ -26,7 +26,7 @@ public sealed record RaceSnapshot
     public double CarY { get; init; }
 
     /// <summary>Direction the car points, in radians. See <see cref="CarHeadingDegrees"/> for drawing.</summary>
-    public double CarHeading { get; init; }
+    public double CarHeadingRadians { get; init; }
 
     /// <summary>Signed speed: negative while reversing.</summary>
     public double CarSpeed { get; init; }
@@ -62,8 +62,8 @@ public sealed record RaceSnapshot
     /// </summary>
     public double? BestTimeSeconds { get; init; }
 
-    /// <summary><see cref="CarHeading"/> in degrees, the unit Graphics.RotateTransform takes.</summary>
-    public double CarHeadingDegrees => CarHeading * (180.0 / Math.PI);
+    /// <summary><see cref="CarHeadingRadians"/> in degrees, the unit Graphics.RotateTransform takes.</summary>
+    public double CarHeadingDegrees => CarHeadingRadians * (180.0 / Math.PI);
 
     /// <summary>Time left before the limit. Never negative.</summary>
     public double RemainingSeconds => Math.Max(0.0, TimeLimitSeconds - ElapsedSeconds);

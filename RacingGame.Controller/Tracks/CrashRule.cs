@@ -1,4 +1,4 @@
-namespace RacingGame.Controller.Persistence;
+namespace RacingGame.Controller.Tracks;
 
 /// <summary>What a wall hit does on a track. A track file names one of these in <c>crashPolicy</c>.</summary>
 public enum CrashRule

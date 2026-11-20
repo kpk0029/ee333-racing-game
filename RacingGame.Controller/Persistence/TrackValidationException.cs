@@ -20,7 +20,8 @@ public sealed class TrackValidationException : Exception
 
     /// <summary>
     /// The field at fault, for example <c>cellSize</c>, <c>start.col</c> or <c>grid[3]</c>.
-    /// <c>file</c> means the file itself could not be read and <c>json</c> means it is not valid JSON.
+    /// <c>file</c> means the file itself could not be read and <c>json</c> means it is not valid JSON
+    /// or holds text that cannot be read.
     /// </summary>
     public string Field { get; }
 

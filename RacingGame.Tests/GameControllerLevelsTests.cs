@@ -44,6 +44,7 @@ public sealed class GameControllerLevelsTests : IDisposable
         rig.StartRace();
         Assert.Equal(5, rig.LastFrame.TotalLaps);
 
+        rig.RunSteps(1);
         rig.CompleteLaps(4);
         Assert.Equal(GameState.Racing, rig.Controller.State);
 
@@ -136,6 +137,22 @@ public sealed class GameControllerLevelsTests : IDisposable
         Assert.False(broken.IsAvailable);
         Assert.Equal("Level 2", broken.Name);
         Assert.StartsWith("level2.json: laps: ", broken.UnavailableReason);
+    }
+
+    [Fact]
+    public void TrackFileWithTextThatCannotBeRead_CostsOnlyItsOwnLevel()
+    {
+        // "\uD800" is half of a character written in two parts: the file is valid JSON, but its text cannot be read.
+        TestTracks.WriteAll(Tracks);
+        TestTracks.Write(Tracks, 2, TestTracks.Level(2).Set("name", "\"Level \\uD800\""));
+
+        IReadOnlyList<LevelInfo> levels = Rig().Controller.Levels;
+
+        LevelInfo broken = levels[1];
+        Assert.False(broken.IsAvailable);
+        Assert.Equal("Level 2", broken.Name);
+        Assert.StartsWith("level2.json: json: The text in the file could not be read.", broken.UnavailableReason);
+        Assert.All(levels.Where(level => level.Number != 2), level => Assert.True(level.IsAvailable));
     }
 
     [Fact]
@@ -256,6 +273,7 @@ public sealed class GameControllerLevelsTests : IDisposable
         for (int level = 1; level <= 3; level++)
         {
             rig.StartRace(level);
+            rig.RunSteps(1);
             rig.CompleteLaps(TestTracks.Laps);
             Assert.Equal(GameState.Finished, rig.Controller.State);
         }

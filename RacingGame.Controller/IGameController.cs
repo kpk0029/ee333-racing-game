@@ -23,8 +23,20 @@ namespace RacingGame.Controller;
 /// Call every member from one thread, the one the tick source ticks on. For the WinForms
 /// view that is the UI thread, so the events arrive there too and no Invoke is needed.
 /// </para>
+/// <para>
+/// The game stands still while one of the events below is being handled: a tick that arrives
+/// before the handler has returned is not simulated, and the first tick after it counts for
+/// one step at most. So a handler may show a message box, and neither the countdown nor the
+/// race clock runs on behind it.
+/// </para>
+/// <para>
+/// Dispose the controller when the game window closes. That stops the clock if a race is on
+/// and stops the controller listening to the tick source. A disposed controller ignores
+/// every call and raises no more events. The tick source belongs to whoever made it and is
+/// not disposed.
+/// </para>
 /// </remarks>
-public interface IGameController
+public interface IGameController : IDisposable
 {
     /// <summary>The current state. Starts as <see cref="GameState.MainMenu"/>.</summary>
     GameState State { get; }
@@ -48,8 +60,9 @@ public interface IGameController
     /// turned off). A locked level is refused with a warning through <see cref="ErrorOccurred"/>,
     /// and a level whose track file could not be used is refused with an error that says why.
     /// Warnings about a track file, such as a background image that was not found, are
-    /// raised the first time its level starts. If the progress file could not be used when the
-    /// game opened, a warning saying so is raised the first time any level is asked for.
+    /// raised the first time its level starts. If the progress file could not be used or could
+    /// not be read when the game opened, a warning saying so is raised the first time any level
+    /// is asked for.
     /// </summary>
     /// <param name="levelNumber">A <see cref="LevelInfo.Number"/> from <see cref="Levels"/>.</param>
     /// <exception cref="ArgumentOutOfRangeException">There is no level with that number.</exception>
@@ -98,13 +111,20 @@ public interface IGameController
     /// <summary>Raised each time a lap is completed, the final one included.</summary>
     event EventHandler<LapCompletedEventArgs>? LapCompleted;
 
-    /// <summary>Raised when the car hits a wall.</summary>
-    event EventHandler<CrashEventArgs>? Crashed;
+    /// <summary>
+    /// Raised every time the car hits a wall, whether or not that ends the attempt.
+    /// <see cref="WallHitEventArgs.RestartRequired"/> says which: when it is true the state has
+    /// become <see cref="GameState.Crashed"/>; when it is false the car was only stopped and the
+    /// race carries on. Show a crash screen on the state change, not on this event.
+    /// </summary>
+    event EventHandler<WallHitEventArgs>? WallHit;
 
     /// <summary>
     /// Raised for anything the player should be told about: a level that is locked or
     /// unavailable, a warning about a track file, progress that could not be read or saved.
-    /// The view decides how to show it; the controller never opens a message box.
+    /// Despite the name it carries warnings as well as errors, and
+    /// <see cref="ControllerErrorEventArgs.Severity"/> says which. The view decides how to show
+    /// it; the controller never opens a message box.
     /// </summary>
     event EventHandler<ControllerErrorEventArgs>? ErrorOccurred;
 }

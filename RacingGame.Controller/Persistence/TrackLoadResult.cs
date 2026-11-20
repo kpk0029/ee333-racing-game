@@ -1,3 +1,5 @@
+using RacingGame.Controller.Tracks;
+
 namespace RacingGame.Controller.Persistence;
 
 /// <summary>A track that passed validation, plus anything worth telling the player that did not stop it loading.</summary>

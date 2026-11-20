@@ -1,7 +1,8 @@
 using RacingGame.Controller.Persistence;
+using RacingGame.Controller.Tracks;
 using RacingGame.Tests.TestDoubles;
 
-namespace RacingGame.Tests.Persistence;
+namespace RacingGame.Tests.Tracks;
 
 /// <summary>What a loaded track tells the rest of the controller, using the two-cell-wide test track.</summary>
 public class TrackDefinitionTests

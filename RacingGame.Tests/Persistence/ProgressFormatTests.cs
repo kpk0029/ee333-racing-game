@@ -13,7 +13,7 @@ public class ProgressFormatTests
 
     /// <summary>A valid progress file with one piece swapped out. Each piece is written as raw JSON.</summary>
     private static string Text(string version = "1", string highest = "2", string bestTimes = "{ \"1\": 61.25 }") =>
-        $$"""{ "version": {{version}}, "highestUnlockedLevel": {{highest}}, "bestTimes": {{bestTimes}} }""";
+        $$"""{ "version": {{version}}, "highestEarnedLevel": {{highest}}, "bestTimes": {{bestTimes}} }""";
 
     // ----- text that is accepted
 
@@ -22,7 +22,7 @@ public class ProgressFormatTests
     {
         SavedProgress progress = ProgressFormat.Read(Text(highest: "3", bestTimes: "{ \"1\": 61.25, \"2\": 48.5 }"), Levels);
 
-        Assert.Equal(3, progress.HighestUnlockedLevel);
+        Assert.Equal(3, progress.HighestEarnedLevel);
         Assert.Equal(2, progress.BestTimes.Count);
         Assert.Equal(61.25, progress.BestTimeFor(1));
         Assert.Equal(48.5, progress.BestTimeFor(2));
@@ -33,7 +33,7 @@ public class ProgressFormatTests
     {
         SavedProgress progress = ProgressFormat.Read(Text(highest: "1", bestTimes: "{}"), Levels);
 
-        Assert.Equal(1, progress.HighestUnlockedLevel);
+        Assert.Equal(1, progress.HighestEarnedLevel);
         Assert.Empty(progress.BestTimes);
     }
 
@@ -44,7 +44,7 @@ public class ProgressFormatTests
 
         SavedProgress progress = ProgressFormat.Read(json, Levels);
 
-        Assert.Equal(5, progress.HighestUnlockedLevel);
+        Assert.Equal(5, progress.HighestEarnedLevel);
         Assert.Equal(new[] { 10.0, 20.0, 30.0, 40.0, 50.0 }, progress.BestTimes.Values);
     }
 
@@ -62,12 +62,12 @@ public class ProgressFormatTests
     public void Read_AFieldItDoesNotKnow_IsIgnored()
     {
         const string json = """
-            { "version": 1, "player": "Keller", "highestUnlockedLevel": 2, "bestTimes": { "1": 61.25 }, "notes": [1, 2] }
+            { "version": 1, "player": "Keller", "highestEarnedLevel": 2, "bestTimes": { "1": 61.25 }, "notes": [1, 2] }
             """;
 
         SavedProgress progress = ProgressFormat.Read(json, Levels);
 
-        Assert.Equal(2, progress.HighestUnlockedLevel);
+        Assert.Equal(2, progress.HighestEarnedLevel);
         Assert.Equal(61.25, progress.BestTimeFor(1));
     }
 
@@ -76,7 +76,7 @@ public class ProgressFormatTests
     {
         SavedProgress progress = ProgressFormat.Read(Text(version: "1.0", highest: "2.0"), Levels);
 
-        Assert.Equal(2, progress.HighestUnlockedLevel);
+        Assert.Equal(2, progress.HighestEarnedLevel);
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public class ProgressFormatTests
         Assert.Equal(33.5, progress.BestTimeFor(6));
 
         var ex = Assert.Throws<ProgressFormatException>(() => ProgressFormat.Read(json, levelCount: 5));
-        Assert.Equal("highestUnlockedLevel", ex.Field);
+        Assert.Equal("highestEarnedLevel", ex.Field);
     }
 
     // ----- text that is refused
@@ -99,17 +99,23 @@ public class ProgressFormatTests
         { string.Empty, "json", "The file is not valid JSON." },
         { "   ", "json", "The file is not valid JSON." },
         { "progress", "json", "The file is not valid JSON." },
-        { "{ \"version\": 1, \"highestUnlockedLevel\": 2, \"bestTi", "json", "The file is not valid JSON." },
+        { "{ \"version\": 1, \"highestEarnedLevel\": 2, \"bestTi", "json", "The file is not valid JSON." },
         { "[1, 2]", "json", "The top level must be a JSON object, but it is a list." },
         { "null", "json", "The top level must be a JSON object, but it is null." },
         { "42", "json", "The top level must be a JSON object, but it is a number." },
 
         // The game writes plain JSON, so the extras a track file may have are not allowed here.
-        { "{ \"version\": 1, \"highestUnlockedLevel\": 2, \"bestTimes\": {}, }", "json", "The file is not valid JSON." },
+        { "{ \"version\": 1, \"highestEarnedLevel\": 2, \"bestTimes\": {}, }", "json", "The file is not valid JSON." },
         { "// mine\n" + Text(), "json", "The file is not valid JSON." },
 
+        // An escape that is half of a character written in two parts. JsonDocument.Parse lets it
+        // through, and only reading the name finds it.
+        { "{ \"version\": 1, \"highestEarnedLevel\": 2, \"bestTimes\": {}, \"\\uD800\": 1 }", "json", "The text in the file could not be read." },
+        { Text(bestTimes: "{ \"\\uD800\": 40 }"), "json", "The text in the file could not be read." },
+        { Text(bestTimes: "{ \"1\\uDC00\": 40 }"), "json", "The text in the file could not be read." },
+
         // version
-        { "{ \"highestUnlockedLevel\": 2, \"bestTimes\": {} }", "version", "The required field is missing." },
+        { "{ \"highestEarnedLevel\": 2, \"bestTimes\": {} }", "version", "The required field is missing." },
         { Text(version: "null"), "version", "The required field is null." },
         { Text(version: "\"1\""), "version", "Must be a whole number, but it is text." },
         { Text(version: "true"), "version", "Must be a whole number, but it is true/false." },
@@ -118,20 +124,20 @@ public class ProgressFormatTests
         { Text(version: "0"), "version", "Must be 1 (found 0)." },
         { Text(version: "-1"), "version", "Must be 1 (found -1)." },
         { Text(version: "2"), "version", "The file was written by a newer version of the game (format 2; this version reads format 1)." },
-        { "{ \"version\": 1, \"version\": 1, \"highestUnlockedLevel\": 2, \"bestTimes\": {} }", "version", "The field appears more than once." },
-        { "{ \"Version\": 1, \"highestUnlockedLevel\": 2, \"bestTimes\": {} }", "version", "The required field is missing." },
+        { "{ \"version\": 1, \"version\": 1, \"highestEarnedLevel\": 2, \"bestTimes\": {} }", "version", "The field appears more than once." },
+        { "{ \"Version\": 1, \"highestEarnedLevel\": 2, \"bestTimes\": {} }", "version", "The required field is missing." },
 
-        // highestUnlockedLevel
-        { "{ \"version\": 1, \"bestTimes\": {} }", "highestUnlockedLevel", "The required field is missing." },
-        { Text(highest: "null"), "highestUnlockedLevel", "The required field is null." },
-        { Text(highest: "\"2\""), "highestUnlockedLevel", "Must be a whole number, but it is text." },
-        { Text(highest: "2.5"), "highestUnlockedLevel", "Must be a whole number (found 2.5)." },
-        { Text(highest: "0", bestTimes: "{}"), "highestUnlockedLevel", "Must be between 1 and 5, the number of levels (found 0)." },
-        { Text(highest: "-3", bestTimes: "{}"), "highestUnlockedLevel", "Must be between 1 and 5, the number of levels (found -3)." },
-        { Text(highest: "6"), "highestUnlockedLevel", "Must be between 1 and 5, the number of levels (found 6)." },
+        // highestEarnedLevel
+        { "{ \"version\": 1, \"bestTimes\": {} }", "highestEarnedLevel", "The required field is missing." },
+        { Text(highest: "null"), "highestEarnedLevel", "The required field is null." },
+        { Text(highest: "\"2\""), "highestEarnedLevel", "Must be a whole number, but it is text." },
+        { Text(highest: "2.5"), "highestEarnedLevel", "Must be a whole number (found 2.5)." },
+        { Text(highest: "0", bestTimes: "{}"), "highestEarnedLevel", "Must be between 1 and 5, the number of levels (found 0)." },
+        { Text(highest: "-3", bestTimes: "{}"), "highestEarnedLevel", "Must be between 1 and 5, the number of levels (found -3)." },
+        { Text(highest: "6"), "highestEarnedLevel", "Must be between 1 and 5, the number of levels (found 6)." },
 
         // bestTimes as a whole
-        { "{ \"version\": 1, \"highestUnlockedLevel\": 2 }", "bestTimes", "The required field is missing." },
+        { "{ \"version\": 1, \"highestEarnedLevel\": 2 }", "bestTimes", "The required field is missing." },
         { Text(bestTimes: "null"), "bestTimes", "The required field is null." },
         { Text(bestTimes: "[61.25]"), "bestTimes", "Must be an object holding one best time per finished level, but it is a list." },
         { Text(bestTimes: "61.25"), "bestTimes", "Must be an object holding one best time per finished level, but it is a number." },
@@ -148,7 +154,7 @@ public class ProgressFormatTests
         { Text(bestTimes: "{ \"1234567890\": 40 }"), "bestTimes.1234567890", "\"1234567890\" is not a level number." },
         { Text(highest: "5", bestTimes: "{ \"6\": 40 }"), "bestTimes.6", "There is no level 6. Levels run from 1 to 5." },
         { Text(bestTimes: "{ \"1\": 40, \"1\": 39 }"), "bestTimes.1", "The level appears more than once." },
-        { Text(bestTimes: "{ \"3\": 40 }"), "bestTimes.3", "Level 3 has a best time but highestUnlockedLevel says only levels 1 to 2 are unlocked." },
+        { Text(bestTimes: "{ \"3\": 40 }"), "bestTimes.3", "Level 3 has a best time but highestEarnedLevel says only levels 1 to 2 have been earned." },
 
         // the time itself
         { Text(bestTimes: "{ \"1\": \"61.25\" }"), "bestTimes.1", "Must be a time in seconds, but it is text." },
@@ -210,7 +216,7 @@ public class ProgressFormatTests
 
         SavedProgress read = ProgressFormat.Read(ProgressFormat.Write(saved), Levels);
 
-        Assert.Equal(saved.HighestUnlockedLevel, read.HighestUnlockedLevel);
+        Assert.Equal(saved.HighestEarnedLevel, read.HighestEarnedLevel);
 
         // Exactly equal, not just close: a time that changed on the way through the file could beat itself.
         Assert.Equal(saved.BestTimes, read.BestTimes);

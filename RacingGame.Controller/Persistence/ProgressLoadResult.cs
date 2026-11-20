@@ -11,6 +11,13 @@ public enum ProgressLoadOutcome
 
     /// <summary>There is a file but it could not be used, so progress starts again.</summary>
     Reset,
+
+    /// <summary>
+    /// There is a file but it could not be opened or read: another program has it locked, or
+    /// permission was refused. Nothing is known about what it holds, so it was left exactly as
+    /// it is and must not be saved over.
+    /// </summary>
+    Unreadable,
 }
 
 /// <summary>The progress to start the game with, and how it was arrived at.</summary>
@@ -23,7 +30,7 @@ public sealed record ProgressLoadResult(SavedProgress Progress, ProgressLoadOutc
 {
     /// <summary>
     /// Why the file could not be used, as "file: field: reason". Null unless the outcome is
-    /// <see cref="ProgressLoadOutcome.Reset"/>.
+    /// <see cref="ProgressLoadOutcome.Reset"/> or <see cref="ProgressLoadOutcome.Unreadable"/>.
     /// </summary>
     public string? Problem { get; init; }
 

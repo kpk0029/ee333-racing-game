@@ -15,7 +15,7 @@ public sealed class ProgressRepositoryLoadTests : IDisposable
     private const string ValidText = """
         {
           "version": 1,
-          "highestUnlockedLevel": 3,
+          "highestEarnedLevel": 3,
           "bestTimes": {
             "1": 61.25,
             "2": 48.5
@@ -83,7 +83,7 @@ public sealed class ProgressRepositoryLoadTests : IDisposable
         ProgressLoadResult result = Repository().Load();
 
         Assert.Equal(ProgressLoadOutcome.Loaded, result.Outcome);
-        Assert.Equal(3, result.Progress.HighestUnlockedLevel);
+        Assert.Equal(3, result.Progress.HighestEarnedLevel);
         Assert.Equal(2, result.Progress.BestTimes.Count);
         Assert.Equal(61.25, result.Progress.BestTimeFor(1));
         Assert.Equal(48.5, result.Progress.BestTimeFor(2));
@@ -111,7 +111,7 @@ public sealed class ProgressRepositoryLoadTests : IDisposable
         ProgressLoadResult result = Repository().Load();
 
         Assert.Equal(ProgressLoadOutcome.Loaded, result.Outcome);
-        Assert.Equal(3, result.Progress.HighestUnlockedLevel);
+        Assert.Equal(3, result.Progress.HighestEarnedLevel);
     }
 
     [Fact]
@@ -131,12 +131,12 @@ public sealed class ProgressRepositoryLoadTests : IDisposable
     [Theory]
     [InlineData("", "json")]
     [InlineData("this is not a progress file", "json")]
-    [InlineData("{ \"version\": 1, \"highestUnlockedLevel\": 3, \"bestTi", "json")]
+    [InlineData("{ \"version\": 1, \"highestEarnedLevel\": 3, \"bestTi", "json")]
     [InlineData("[1, 2, 3]", "json")]
-    [InlineData("{ \"highestUnlockedLevel\": 3, \"bestTimes\": {} }", "version")]
-    [InlineData("{ \"version\": 2, \"highestUnlockedLevel\": 3, \"bestTimes\": {} }", "version")]
-    [InlineData("{ \"version\": 1, \"highestUnlockedLevel\": 9, \"bestTimes\": {} }", "highestUnlockedLevel")]
-    [InlineData("{ \"version\": 1, \"highestUnlockedLevel\": 3, \"bestTimes\": { \"1\": -4 } }", "bestTimes.1")]
+    [InlineData("{ \"highestEarnedLevel\": 3, \"bestTimes\": {} }", "version")]
+    [InlineData("{ \"version\": 2, \"highestEarnedLevel\": 3, \"bestTimes\": {} }", "version")]
+    [InlineData("{ \"version\": 1, \"highestEarnedLevel\": 9, \"bestTimes\": {} }", "highestEarnedLevel")]
+    [InlineData("{ \"version\": 1, \"highestEarnedLevel\": 3, \"bestTimes\": { \"1\": -4 } }", "bestTimes.1")]
     public void Load_UnusableFile_IsSetAsideAndProgressStartsAgain(string text, string field)
     {
         _folder.Write("progress.json", text);
@@ -194,8 +194,10 @@ public sealed class ProgressRepositoryLoadTests : IDisposable
         Assert.Equal("progress.json.bak", result.BackupFileName);
     }
 
+    // ----- a file that cannot be read at all
+
     [Fact]
-    public void Load_FileThatCannotBeOpened_StartsAgainAndSaysWhy()
+    public void Load_FileThatCannotBeOpened_IsLeftAloneAndSaysWhy()
     {
         _folder.Write("progress.json", ValidText);
 
@@ -206,13 +208,31 @@ public sealed class ProgressRepositoryLoadTests : IDisposable
             result = Repository().Load();
         }
 
-        Assert.Equal(ProgressLoadOutcome.Reset, result.Outcome);
+        // Not being able to read a file says nothing about what is in it.
+        Assert.Equal(ProgressLoadOutcome.Unreadable, result.Outcome);
         Assert.Same(SavedProgress.Fresh, result.Progress);
         Assert.StartsWith("progress.json: file: The file could not be read. ", result.Problem);
+        Assert.Null(result.BackupFileName);
 
-        // Whether a file that is in use can be moved depends on the operating system. Either
-        // way the result says truthfully whether it was.
-        Assert.Equal(File.Exists(BackupPath), result.BackupFileName is not null);
+        // Nothing was moved or changed, so the progress is all still there the next time.
+        Assert.Equal(new[] { "progress.json" }, FilesInTheFolder());
+        Assert.Equal(ValidText, File.ReadAllText(ProgressPath));
+        Assert.Equal(ProgressLoadOutcome.Loaded, Repository().Load().Outcome);
+    }
+
+    [Fact]
+    public void Load_FileThatCannotBeOpened_DoesNotSayWhichFolderItIsIn()
+    {
+        _folder.Write("progress.json", ValidText);
+
+        ProgressLoadResult result;
+        using (new FileStream(ProgressPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            result = Repository().Load();
+        }
+
+        // The view may show this to the player as it is, and the folder is under the player's own name.
+        Assert.DoesNotContain(_folder.FullPath, result.Problem);
     }
 
     [Fact]

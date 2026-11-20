@@ -64,10 +64,10 @@ public sealed class LapCompletedEventArgs : EventArgs
     public bool IsFinalLap => LapNumber >= TotalLaps;
 }
 
-/// <summary>Data for <see cref="IGameController.Crashed"/>.</summary>
-public sealed class CrashEventArgs : EventArgs
+/// <summary>Data for <see cref="IGameController.WallHit"/>.</summary>
+public sealed class WallHitEventArgs : EventArgs
 {
-    public CrashEventArgs(double x, double y, bool restartRequired)
+    public WallHitEventArgs(double x, double y, bool restartRequired)
     {
         X = x;
         Y = y;
@@ -91,9 +91,6 @@ public sealed class CrashEventArgs : EventArgs
 /// <summary>How serious a reported problem is.</summary>
 public enum ErrorSeverity
 {
-    /// <summary>Worth a line in the status strip.</summary>
-    Info,
-
     /// <summary>Something was refused or worked around; the game carries on.</summary>
     Warning,
 

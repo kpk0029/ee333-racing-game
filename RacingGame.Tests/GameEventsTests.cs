@@ -41,6 +41,6 @@ public class GameEventsTests
     [Fact]
     public void ControllerError_SourceFileIsOptional()
     {
-        Assert.Null(new ControllerErrorEventArgs(ErrorSeverity.Info, "Saved.").SourceFile);
+        Assert.Null(new ControllerErrorEventArgs(ErrorSeverity.Warning, "Level 2 is locked.").SourceFile);
     }
 }

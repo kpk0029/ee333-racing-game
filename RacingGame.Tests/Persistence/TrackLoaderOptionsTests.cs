@@ -42,7 +42,8 @@ public class TrackLoaderOptionsTests
             MaxFileBytes = maxFileBytes,
         };
 
-        Assert.Throws<ArgumentException>(() => new TrackLoader(options));
+        // The same exception the game controller raises for a countdown that is out of range.
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TrackLoader(options));
     }
 
     [Theory]

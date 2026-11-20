@@ -1,6 +1,6 @@
-using System.Security;
 using System.Text;
 using System.Text.Json;
+using RacingGame.Controller.Tracks;
 
 namespace RacingGame.Controller.Persistence;
 
@@ -18,6 +18,7 @@ namespace RacingGame.Controller.Persistence;
 /// <item>There is one straight start/finish line, and the start cell is inside the grid and not a wall.</item>
 /// <item>Checkpoints are numbered 1 to n with no gaps, and each is one straight line.</item>
 /// <item>The start/finish line and every checkpoint can be reached from the start cell.</item>
+/// <item>The start/finish line and every checkpoint reach across the road, so none can be driven around.</item>
 /// <item>No tunneling: the distance the car covers in one step at top speed is less than one cell.</item>
 /// <item>A background image that is not found is a warning, not an error.</item>
 /// </list>
@@ -26,10 +27,13 @@ namespace RacingGame.Controller.Persistence;
 public sealed class TrackLoader
 {
     /// <summary>The <see cref="TrackValidationException.Field"/> used when the file itself is the problem.</summary>
-    public const string FileField = "file";
+    public const string FileField = FileProblems.FileField;
 
-    /// <summary>The <see cref="TrackValidationException.Field"/> used when the text is not a JSON object.</summary>
-    public const string JsonField = "json";
+    /// <summary>
+    /// The <see cref="TrackValidationException.Field"/> used when the text is not a JSON object,
+    /// or holds text that cannot be read.
+    /// </summary>
+    public const string JsonField = JsonText.JsonField;
 
     private const string NameField = "name";
     private const string CellSizeField = "cellSize";
@@ -64,24 +68,27 @@ public sealed class TrackLoader
 
     /// <summary>Creates a loader.</summary>
     /// <param name="options">Top speed, step length and file size limit. Null uses the defaults.</param>
-    /// <exception cref="ArgumentException">An option is zero, negative or not a finite number.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An option is zero, negative or not a finite number.</exception>
     public TrackLoader(TrackLoaderOptions? options = null)
     {
         _options = options ?? new TrackLoaderOptions();
 
         if (!(double.IsFinite(_options.MaxCarSpeed) && _options.MaxCarSpeed > 0))
         {
-            throw new ArgumentException("MaxCarSpeed must be a finite number above 0.", nameof(options));
+            throw new ArgumentOutOfRangeException(
+                nameof(options), _options.MaxCarSpeed, "MaxCarSpeed must be a finite number above 0.");
         }
 
         if (!(double.IsFinite(_options.StepSeconds) && _options.StepSeconds > 0))
         {
-            throw new ArgumentException("StepSeconds must be a finite number above 0.", nameof(options));
+            throw new ArgumentOutOfRangeException(
+                nameof(options), _options.StepSeconds, "StepSeconds must be a finite number above 0.");
         }
 
         if (_options.MaxFileBytes <= 0)
         {
-            throw new ArgumentException("MaxFileBytes must be above 0.", nameof(options));
+            throw new ArgumentOutOfRangeException(
+                nameof(options), _options.MaxFileBytes, "MaxFileBytes must be above 0.");
         }
     }
 
@@ -121,9 +128,10 @@ public sealed class TrackLoader
             json = reader.ReadToEnd();
             folder = Path.GetDirectoryName(Path.GetFullPath(path));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or NotSupportedException)
+        catch (Exception ex) when (FileProblems.IsFileProblem(ex))
         {
-            throw new TrackValidationException(fileName, FileField, "The file could not be read. " + ex.Message, ex);
+            throw new TrackValidationException(
+                fileName, FileField, "The file could not be read. " + FileProblems.Describe(ex, FullPathOf(path)), ex);
         }
 
         return Parse(json, fileName, folder);
@@ -153,7 +161,15 @@ public sealed class TrackLoader
 
         using (document)
         {
-            return Build(document.RootElement, fileName, baseDirectory);
+            try
+            {
+                return Build(document.RootElement, fileName, baseDirectory);
+            }
+            catch (InvalidOperationException ex)
+            {
+                // The text parsed as JSON but a name or a value in it could not be read.
+                throw new TrackValidationException(fileName, JsonField, JsonText.UnreadableText(ex), ex);
+            }
         }
     }
 
@@ -162,7 +178,7 @@ public sealed class TrackLoader
         if (root.ValueKind != JsonValueKind.Object)
         {
             throw new TrackValidationException(
-                fileName, JsonField, $"The top level must be a JSON object, but it is {TrackFields.Describe(root)}.");
+                fileName, JsonField, $"The top level must be a JSON object, but it is {JsonText.Describe(root)}.");
         }
 
         var warnings = new List<string>();
@@ -180,7 +196,7 @@ public sealed class TrackLoader
         if (start.ValueKind != JsonValueKind.Object)
         {
             throw new TrackValidationException(
-                fileName, StartField, $"Must be an object with col, row and headingDegrees, but it is {TrackFields.Describe(start)}.");
+                fileName, StartField, $"Must be an object with col, row and headingDegrees, but it is {JsonText.Describe(start)}.");
         }
 
         Dictionary<string, JsonElement> startFields = TrackFields.ReadFields(start, fileName, StartField + ".", StartFields, warnings);
@@ -197,6 +213,7 @@ public sealed class TrackLoader
         CheckStartCell(grid, startCell, fileName);
         IReadOnlyList<GridPosition>[] checkpoints = FindCheckpoints(grid, fileName);
         CheckReachable(grid, startCell, startLine, checkpoints, fileName);
+        CheckLinesCrossTheRoad(grid, startLine, checkpoints, fileName);
         CheckNoTunneling(cellSize, fileName);
 
         // A background image that is not there is only a warning: the view draws the grid instead.
@@ -384,7 +401,141 @@ public sealed class TrackLoader
         }
     }
 
-    /// <summary>Check 7: at top speed the car moves less than one cell per step, so it cannot skip over a wall.</summary>
+    /// <summary>
+    /// Check 7: the start/finish line and every checkpoint reach across the road, so the car
+    /// cannot get past one without touching it.
+    /// </summary>
+    private static void CheckLinesCrossTheRoad(
+        string[] grid, List<GridPosition> startLine, IReadOnlyList<GridPosition>[] checkpoints, string fileName)
+    {
+        CheckCrossesTheRoad(grid, startLine, "The start/finish line (S)", fileName);
+        for (int index = 0; index < checkpoints.Length; index++)
+        {
+            CheckCrossesTheRoad(grid, checkpoints[index], $"Checkpoint {index + 1}", fileName);
+        }
+    }
+
+    /// <summary>
+    /// Looks at the ring of cells around one line. Road that arrives at the line on one side
+    /// must not join, within that ring, road that arrives on the opposite side.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A line is straight, so the cells around it form a closed loop, and each unbroken run of
+    /// road along that loop is one way of arriving at the line. A line that crosses the road
+    /// has a run on each side. A line that stops short of the wall has one run that goes round
+    /// its end and touches it on two opposite sides. A line tucked into the corner of a wider
+    /// road has one run that touches it on two sides and nothing else. A line at a dead end is
+    /// touched on one side only, and that is allowed.
+    /// </para>
+    /// <para>
+    /// Only the cells next to the line are looked at. A line that ends against a lone block of
+    /// wall, with road going round the far side of that block, is not caught.
+    /// </para>
+    /// </remarks>
+    private static void CheckCrossesTheRoad(
+        string[] grid, IReadOnlyList<GridPosition> line, string name, string fileName)
+    {
+        // The cells come in reading order, so these are the two ends.
+        GridPosition first = line[0];
+        GridPosition last = line[line.Count - 1];
+
+        // The ring, clockwise from its top-left corner. Side 0 is above the line, 1 to its
+        // right, 2 below and 3 to its left, so the opposite of side s is (s + 2) % 4. A corner
+        // of the ring touches the line only diagonally and belongs to no side.
+        const int Corner = -1;
+        var ring = new List<(GridPosition Cell, int Side)>();
+        for (int col = first.Col - 1; col <= last.Col + 1; col++)
+        {
+            ring.Add((new GridPosition(col, first.Row - 1), col >= first.Col && col <= last.Col ? 0 : Corner));
+        }
+
+        for (int row = first.Row; row <= last.Row; row++)
+        {
+            ring.Add((new GridPosition(last.Col + 1, row), 1));
+        }
+
+        for (int col = last.Col + 1; col >= first.Col - 1; col--)
+        {
+            ring.Add((new GridPosition(col, last.Row + 1), col >= first.Col && col <= last.Col ? 2 : Corner));
+        }
+
+        for (int row = last.Row; row >= first.Row; row--)
+        {
+            ring.Add((new GridPosition(first.Col - 1, row), 3));
+        }
+
+        // Start the walk just after a wall, so no run of road is split by the end of the list.
+        int firstWall = ring.FindIndex(entry => !IsRoad(grid, entry.Cell));
+        int start = firstWall < 0 ? 0 : firstWall + 1;
+
+        // For each run of road along the ring, the cells of it that touch the line.
+        var runs = new List<List<(GridPosition Cell, int Side)>>();
+        List<(GridPosition Cell, int Side)>? run = null;
+        for (int step = 0; step < ring.Count; step++)
+        {
+            (GridPosition Cell, int Side) entry = ring[(start + step) % ring.Count];
+            if (!IsRoad(grid, entry.Cell))
+            {
+                run = null;
+                continue;
+            }
+
+            if (run is null)
+            {
+                run = new List<(GridPosition Cell, int Side)>();
+                runs.Add(run);
+            }
+
+            if (entry.Side != Corner)
+            {
+                run.Add(entry);
+            }
+        }
+
+        runs.RemoveAll(touching => touching.Count == 0);
+
+        foreach (List<(GridPosition Cell, int Side)> touching in runs)
+        {
+            // The same road on two opposite sides: it goes round the end of the line.
+            foreach ((GridPosition cell, int side) in touching)
+            {
+                int across = touching.FindIndex(other => other.Side == (side + 2) % 4);
+                if (across >= 0)
+                {
+                    throw DrivenAround(fileName, name, cell, touching[across].Cell);
+                }
+            }
+        }
+
+        if (runs.Count == 1)
+        {
+            // One road that touches the line on two neighbouring sides, and no road anywhere
+            // else: the line sits in the corner of a wider road and need not be touched at all.
+            (GridPosition cell, int side) = runs[0][0];
+            int aroundTheCorner = runs[0].FindIndex(other => other.Side != side);
+            if (aroundTheCorner >= 0)
+            {
+                throw DrivenAround(fileName, name, cell, runs[0][aroundTheCorner].Cell);
+            }
+        }
+    }
+
+    private static TrackValidationException DrivenAround(
+        string fileName, string name, GridPosition oneSide, GridPosition otherSide) =>
+        new(
+            fileName,
+            GridField,
+            $"{name} can be driven around: the road at {oneSide} and the road at {otherSide} join up without crossing it. "
+            + "A line must reach across the road from wall to wall.");
+
+    /// <summary>True for any cell inside the grid that is not a wall. Another line's cell is road too.</summary>
+    private static bool IsRoad(string[] grid, GridPosition cell) =>
+        cell.Row >= 0 && cell.Row < grid.Length
+        && cell.Col >= 0 && cell.Col < grid[cell.Row].Length
+        && grid[cell.Row][cell.Col] != TrackSymbols.Wall;
+
+    /// <summary>Check 8: at top speed the car moves less than one cell per step, so it cannot skip over a wall.</summary>
     private void CheckNoTunneling(double cellSize, string fileName)
     {
         double stepDistance = _options.MaxCarSpeed * _options.StepSeconds;
@@ -393,8 +544,8 @@ public sealed class TrackLoader
             throw new TrackValidationException(
                 fileName,
                 CellSizeField,
-                $"Must be greater than {TrackFields.Format(stepDistance)}, the distance the car covers in one step at top speed, "
-                + $"or the car could pass through a wall (found {TrackFields.Format(cellSize)}).");
+                $"Must be greater than {JsonText.Format(stepDistance)}, the distance the car covers in one step at top speed, "
+                + $"or the car could pass through a wall (found {JsonText.Format(cellSize)}).");
         }
     }
 
@@ -404,7 +555,7 @@ public sealed class TrackLoader
         const string choices = "Must be \"RestartOnCrash\" or \"StopAtWall\"";
         if (value.ValueKind != JsonValueKind.String)
         {
-            throw new TrackValidationException(fileName, CrashPolicyField, $"{choices}, but it is {TrackFields.Describe(value)}.");
+            throw new TrackValidationException(fileName, CrashPolicyField, $"{choices}, but it is {JsonText.Describe(value)}.");
         }
 
         string text = (value.GetString() ?? string.Empty).Trim();
@@ -431,7 +582,7 @@ public sealed class TrackLoader
         if (value.ValueKind != JsonValueKind.String)
         {
             throw new TrackValidationException(
-                fileName, BackgroundField, $"Must be an image file name in quotes, but it is {TrackFields.Describe(value)}.");
+                fileName, BackgroundField, $"Must be an image file name in quotes, but it is {JsonText.Describe(value)}.");
         }
 
         string text = (value.GetString() ?? string.Empty).Trim();
@@ -458,7 +609,7 @@ public sealed class TrackLoader
         if (value.ValueKind != JsonValueKind.Array)
         {
             throw new TrackValidationException(
-                fileName, GridField, $"Must be a list of text rows, but it is {TrackFields.Describe(value)}.");
+                fileName, GridField, $"Must be a list of text rows, but it is {JsonText.Describe(value)}.");
         }
 
         var rows = new List<string>();
@@ -468,7 +619,7 @@ public sealed class TrackLoader
             if (element.ValueKind != JsonValueKind.String)
             {
                 throw new TrackValidationException(
-                    fileName, field, $"Every row must be text in quotes, but this one is {TrackFields.Describe(element)}.");
+                    fileName, field, $"Every row must be text in quotes, but this one is {JsonText.Describe(element)}.");
             }
 
             string row = element.GetString() ?? string.Empty;
@@ -592,6 +743,19 @@ public sealed class TrackLoader
         }
 
         return true;
+    }
+
+    /// <summary>The full path, which is what the operating system's messages name, or the path as given if that fails.</summary>
+    private static string FullPathOf(string path)
+    {
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception ex) when (ex is ArgumentException || FileProblems.IsFileProblem(ex))
+        {
+            return path;
+        }
     }
 
     private static string ToPlatformPath(string relativePath) =>

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 
 namespace RacingGame.Controller.Persistence;
@@ -59,7 +58,7 @@ internal static class TrackFields
         JsonElement value = Require(fields, fileName, key, key);
         if (value.ValueKind != JsonValueKind.String)
         {
-            throw new TrackValidationException(fileName, key, $"Must be text in quotes, but it is {Describe(value)}.");
+            throw new TrackValidationException(fileName, key, $"Must be text in quotes, but it is {JsonText.Describe(value)}.");
         }
 
         string text = value.GetString() ?? string.Empty;
@@ -77,13 +76,13 @@ internal static class TrackFields
         JsonElement value = Require(fields, fileName, key, field);
         if (value.ValueKind != JsonValueKind.Number)
         {
-            throw new TrackValidationException(fileName, field, $"Must be a number, but it is {Describe(value)}.");
+            throw new TrackValidationException(fileName, field, $"Must be a number, but it is {JsonText.Describe(value)}.");
         }
 
         if (!value.TryGetDouble(out double number) || !double.IsFinite(number))
         {
             throw new TrackValidationException(
-                fileName, field, $"Must be an ordinary number (found {Raw(value)}).");
+                fileName, field, $"Must be an ordinary number (found {JsonText.Raw(value)}).");
         }
 
         return number;
@@ -96,7 +95,7 @@ internal static class TrackFields
         if (!(number > 0))
         {
             throw new TrackValidationException(
-                fileName, field, $"Must be greater than 0 (found {Format(number)}).");
+                fileName, field, $"Must be greater than 0 (found {JsonText.Format(number)}).");
         }
 
         return number;
@@ -109,29 +108,9 @@ internal static class TrackFields
         if (number != Math.Floor(number) || number < minimum || number > int.MaxValue)
         {
             throw new TrackValidationException(
-                fileName, field, $"Must be a whole number of at least {minimum} (found {Format(number)}).");
+                fileName, field, $"Must be a whole number of at least {minimum} (found {JsonText.Format(number)}).");
         }
 
         return (int)number;
     }
-
-    public static string Describe(JsonElement value) => value.ValueKind switch
-    {
-        JsonValueKind.Object => "an object",
-        JsonValueKind.Array => "a list",
-        JsonValueKind.String => "text",
-        JsonValueKind.Number => "a number",
-        JsonValueKind.True or JsonValueKind.False => "true/false",
-        JsonValueKind.Null => "null",
-        _ => "not a value",
-    };
-
-    public static string Raw(JsonElement value)
-    {
-        string text = value.GetRawText();
-        return text.Length <= 32 ? text : text.Substring(0, 32) + "...";
-    }
-
-    public static string Format(double number) =>
-        number.ToString(Math.Abs(number) < 1e15 ? "0.###" : "G6", CultureInfo.InvariantCulture);
 }

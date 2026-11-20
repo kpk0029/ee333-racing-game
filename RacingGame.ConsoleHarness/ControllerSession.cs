@@ -25,7 +25,7 @@ internal static class ControllerSession
 
         // Progress is kept in memory here, so the run starts the same way every time and
         // leaves the player's real progress file alone.
-        IGameController controller = new GameController(clock, new GameControllerOptions { ProgressFile = null });
+        using IGameController controller = new GameController(clock, new GameControllerOptions { ProgressFile = null });
 
         var visited = new List<GameState> { controller.State };
         RaceSnapshot? latest = null;

@@ -21,8 +21,8 @@ public sealed class ProgressRepositorySaveTests : IDisposable
 
     private ProgressRepository Repository() => new(ProgressPath, Levels);
 
-    private static SavedProgress Progress(int highestUnlockedLevel, params (int Level, double Seconds)[] times) =>
-        new(highestUnlockedLevel, times.ToDictionary(time => time.Level, time => time.Seconds));
+    private static SavedProgress Progress(int highestEarnedLevel, params (int Level, double Seconds)[] times) =>
+        new(highestEarnedLevel, times.ToDictionary(time => time.Level, time => time.Seconds));
 
     private string[] FilesInTheFolder() =>
         Directory.EnumerateFileSystemEntries(_folder.FullPath).Select(path => Path.GetFileName(path)).Order().ToArray();
@@ -35,7 +35,7 @@ public sealed class ProgressRepositorySaveTests : IDisposable
         ProgressLoadResult loaded = repository.Load();
 
         Assert.Equal(ProgressLoadOutcome.Loaded, loaded.Outcome);
-        Assert.Equal(saved.HighestUnlockedLevel, loaded.Progress.HighestUnlockedLevel);
+        Assert.Equal(saved.HighestEarnedLevel, loaded.Progress.HighestEarnedLevel);
         Assert.Equal(saved.BestTimes, loaded.Progress.BestTimes);
     }
 
@@ -60,7 +60,7 @@ public sealed class ProgressRepositorySaveTests : IDisposable
         const string expected =
             "{\n" +
             "  \"version\": 1,\n" +
-            "  \"highestUnlockedLevel\": 2,\n" +
+            "  \"highestEarnedLevel\": 2,\n" +
             "  \"bestTimes\": {\n" +
             "    \"1\": 61.25\n" +
             "  }\n" +
@@ -80,7 +80,7 @@ public sealed class ProgressRepositorySaveTests : IDisposable
         repository.Save(Progress(2, (1, 61.25)));
 
         Assert.True(File.Exists(path));
-        Assert.Equal(2, repository.Load().Progress.HighestUnlockedLevel);
+        Assert.Equal(2, repository.Load().Progress.HighestEarnedLevel);
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class ProgressRepositorySaveTests : IDisposable
 
         Assert.Equal(new[] { "progress.json" }, FilesInTheFolder());
         SavedProgress onDisk = repository.Load().Progress;
-        Assert.Equal(3, onDisk.HighestUnlockedLevel);
+        Assert.Equal(3, onDisk.HighestEarnedLevel);
         Assert.Equal(55.0, onDisk.BestTimeFor(1));
         Assert.Equal(48.5, onDisk.BestTimeFor(2));
     }
@@ -161,6 +161,9 @@ public sealed class ProgressRepositorySaveTests : IDisposable
         Assert.StartsWith("The file could not be saved. ", ex.Reason);
         Assert.Equal($"progress.json: {ex.Reason}", ex.Message);
         Assert.NotNull(ex.InnerException);
+
+        // The view may show this to the player as it is, and the folder is under the player's own name.
+        Assert.DoesNotContain(_folder.FullPath, ex.Message);
     }
 
     [Fact]
@@ -169,8 +172,9 @@ public sealed class ProgressRepositorySaveTests : IDisposable
         // A folder with something in it sits where the progress file goes, so the last step, the move, fails.
         _folder.Touch("progress.json", "in-the-way.txt");
 
-        Assert.Throws<ProgressSaveException>(() => Repository().Save(Progress(2, (1, 61.25))));
+        var ex = Assert.Throws<ProgressSaveException>(() => Repository().Save(Progress(2, (1, 61.25))));
 
+        Assert.DoesNotContain(_folder.FullPath, ex.Message);
         Assert.False(File.Exists(TempPath));
         Assert.Equal(new[] { "progress.json" }, FilesInTheFolder());
         Assert.True(File.Exists(Path.Combine(ProgressPath, "in-the-way.txt")));
@@ -191,7 +195,7 @@ public sealed class ProgressRepositorySaveTests : IDisposable
         Assert.Equal(before, File.ReadAllText(ProgressPath));
         ProgressLoadResult loaded = repository.Load();
         Assert.Equal(ProgressLoadOutcome.Loaded, loaded.Outcome);
-        Assert.Equal(2, loaded.Progress.HighestUnlockedLevel);
+        Assert.Equal(2, loaded.Progress.HighestEarnedLevel);
         Assert.Equal(61.25, loaded.Progress.BestTimeFor(1));
     }
 

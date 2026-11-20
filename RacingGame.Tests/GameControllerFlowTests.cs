@@ -1,4 +1,5 @@
 using RacingGame.Controller;
+using RacingGame.Controller.Input;
 using RacingGame.Tests.TestDoubles;
 
 namespace RacingGame.Tests;
@@ -218,6 +219,29 @@ public class GameControllerFlowTests
         Assert.Equal(GameState.Racing, rig.Controller.State);
         Assert.Equal(1.0, rig.LastFrame.ElapsedSeconds, 9);
         Assert.Equal(1, rig.LastFrame.CurrentLap);
+    }
+
+    [Fact]
+    public void RestartLevel_LeavesNothingBehindFromTheAttemptBefore()
+    {
+        var rig = new ControllerRig();
+        rig.Controller.StartLevel(1);
+        RaceSnapshot freshStart = rig.LastFrame;
+
+        // Use everything an attempt keeps: the countdown, the clock, a lap, held keys and the steering.
+        rig.RunSeconds(GameControllerOptions.DefaultCountdownSeconds);
+        rig.Controller.KeyDown(InputKey.W);
+        rig.Controller.KeyDown(InputKey.D);
+        rig.RunSeconds(10);
+        rig.CompleteLaps(1);
+        rig.RunSeconds(1);
+        Assert.Equal(2, rig.LastFrame.CurrentLap);
+        Assert.NotEqual(ControlInput.None, rig.LastFrame.Input);
+
+        rig.Controller.RestartLevel();
+
+        // A snapshot compares by value, so this covers every field the view is given.
+        Assert.Equal(freshStart, rig.LastFrame);
     }
 
     [Fact]

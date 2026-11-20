@@ -12,7 +12,7 @@ namespace RacingGame.Tests.TestDoubles;
 public sealed class ControllerRig
 {
     public const double Step = GameLoop.DefaultStepSeconds;
-    public const int StepsPerSecond = 60;
+    public const int StepsPerSecond = GameLoop.DefaultStepsPerSecond;
 
     private readonly double _countdownSeconds;
 
@@ -43,10 +43,10 @@ public sealed class ControllerRig
             Laps.Add(e);
             Log.Add($"Lap {e.LapNumber}");
         };
-        Controller.Crashed += (_, e) =>
+        Controller.WallHit += (_, e) =>
         {
-            Crashes.Add(e);
-            Log.Add("Crash");
+            WallHits.Add(e);
+            Log.Add("WallHit");
         };
         Controller.ErrorOccurred += (_, e) =>
         {
@@ -59,7 +59,7 @@ public sealed class ControllerRig
 
     public GameController Controller { get; }
 
-    /// <summary>Every event, in order: "State A>B", "Frame", "Lap n", "Crash", or an error severity.</summary>
+    /// <summary>Every event, in order: "State A>B", "Frame", "Lap n", "WallHit", or an error severity.</summary>
     public List<string> Log { get; } = new();
 
     public List<GameStateChangedEventArgs> StateChanges { get; } = new();
@@ -68,7 +68,7 @@ public sealed class ControllerRig
 
     public List<LapCompletedEventArgs> Laps { get; } = new();
 
-    public List<CrashEventArgs> Crashes { get; } = new();
+    public List<WallHitEventArgs> WallHits { get; } = new();
 
     public List<ControllerErrorEventArgs> Errors { get; } = new();
 
@@ -92,7 +92,10 @@ public sealed class ControllerRig
         RunSeconds(_countdownSeconds);
     }
 
-    /// <summary>Stands in for the race rules: reports the given number of laps as completed.</summary>
+    /// <summary>
+    /// Stands in for the race rules: reports the given number of laps as completed. A lap takes
+    /// time, so the race must have run at least one step first.
+    /// </summary>
     public void CompleteLaps(int laps)
     {
         for (int i = 0; i < laps; i++)
@@ -127,6 +130,7 @@ public sealed class ControllerRig
                 break;
             case GameState.Finished:
                 StartRace();
+                RunSteps(1);
                 CompleteLaps(TestTracks.Laps);
                 break;
             case GameState.Failed:

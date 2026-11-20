@@ -41,8 +41,8 @@ public sealed class GameControllerProgressTests : IDisposable
         File.WriteAllText(ProgressPath, text);
     }
 
-    private void PutOnDisk(int highestUnlockedLevel, params (int Level, double Seconds)[] times) =>
-        PutOnDisk(new SavedProgress(highestUnlockedLevel, times.ToDictionary(t => t.Level, t => t.Seconds)).ToJson());
+    private void PutOnDisk(int highestEarnedLevel, params (int Level, double Seconds)[] times) =>
+        PutOnDisk(new SavedProgress(highestEarnedLevel, times.ToDictionary(t => t.Level, t => t.Seconds)).ToJson());
 
     private SavedProgress OnDisk()
     {
@@ -132,7 +132,7 @@ public sealed class GameControllerProgressTests : IDisposable
         Finish(rig, level: 1, seconds: 60);
 
         SavedProgress saved = OnDisk();
-        Assert.Equal(2, saved.HighestUnlockedLevel);
+        Assert.Equal(2, saved.HighestEarnedLevel);
         Assert.Single(saved.BestTimes);
         Assert.Equal(60.0, saved.BestTimeFor(1)!.Value, 9);
         Assert.Empty(rig.Errors);
@@ -157,7 +157,7 @@ public sealed class GameControllerProgressTests : IDisposable
         Finish(rig, level: 1, seconds: 40);
 
         Assert.Equal(40.0, OnDisk().BestTimeFor(1)!.Value, 9);
-        Assert.Equal(2, OnDisk().HighestUnlockedLevel);
+        Assert.Equal(2, OnDisk().HighestEarnedLevel);
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public sealed class GameControllerProgressTests : IDisposable
         Finish(rig, level: 1, seconds: 30);
 
         SavedProgress saved = OnDisk();
-        Assert.Equal(4, saved.HighestUnlockedLevel);
+        Assert.Equal(4, saved.HighestEarnedLevel);
         Assert.Equal(30.0, saved.BestTimeFor(1)!.Value, 9);
         Assert.Equal(60.0, saved.BestTimeFor(2));
         Assert.Equal(60.0, saved.BestTimeFor(3));
@@ -200,7 +200,7 @@ public sealed class GameControllerProgressTests : IDisposable
         Finish(rig, level: 3, seconds: 50);
 
         SavedProgress saved = OnDisk();
-        Assert.Equal(4, saved.HighestUnlockedLevel);
+        Assert.Equal(4, saved.HighestEarnedLevel);
         Assert.Equal(20.0, saved.BestTimeFor(3));
     }
 
@@ -213,7 +213,7 @@ public sealed class GameControllerProgressTests : IDisposable
         Finish(rig, level: 5, seconds: 30);
 
         SavedProgress saved = OnDisk();
-        Assert.Equal(GameController.LevelCount, saved.HighestUnlockedLevel);
+        Assert.Equal(GameController.LevelCount, saved.HighestEarnedLevel);
         Assert.Equal(30.0, saved.BestTimeFor(5)!.Value, 9);
         Assert.Empty(rig.Errors);
     }
@@ -329,7 +329,7 @@ public sealed class GameControllerProgressTests : IDisposable
         Assert.True(rig.Controller.Levels[2].IsUnlocked);
 
         // What was earned is level 2, and that is what the file says.
-        Assert.Equal(2, OnDisk().HighestUnlockedLevel);
+        Assert.Equal(2, OnDisk().HighestEarnedLevel);
 
         // With level 2 back, level 3 has to be earned the usual way.
         Assert.Equal(
@@ -351,7 +351,7 @@ public sealed class GameControllerProgressTests : IDisposable
         Finish(rig, level: 3, seconds: 50);
 
         SavedProgress saved = OnDisk();
-        Assert.Equal(4, saved.HighestUnlockedLevel);
+        Assert.Equal(4, saved.HighestEarnedLevel);
         Assert.Equal(new[] { 1, 3 }, saved.BestTimes.Keys);
 
         // Earned for good: it stays open when level 2 comes back.
@@ -375,7 +375,7 @@ public sealed class GameControllerProgressTests : IDisposable
         SavedProgress saved = OnDisk();
         Assert.Equal(45.0, saved.BestTimeFor(2));
         Assert.Equal(30.0, saved.BestTimeFor(1)!.Value, 9);
-        Assert.Equal(3, saved.HighestUnlockedLevel);
+        Assert.Equal(3, saved.HighestEarnedLevel);
     }
 
     // ----- a progress file that cannot be used
@@ -401,9 +401,33 @@ public sealed class GameControllerProgressTests : IDisposable
     }
 
     [Fact]
+    public void UnusableFile_WithTextThatCannotBeRead_IsSetAsideLikeAnyOther()
+    {
+        // "\uD800" is half of a character written in two parts: the file is valid JSON, but the name cannot be read.
+        const string text = "{ \"version\": 1, \"highestEarnedLevel\": 3, \"bestTimes\": { \"\\uD800\": 40 } }";
+        PutOnDisk(text);
+
+        ControllerRig rig = Open();
+
+        Assert.Empty(rig.Log);
+        Assert.All(rig.Controller.Levels, level => Assert.Equal(level.Number == 1, level.IsUnlocked));
+        Assert.False(File.Exists(ProgressPath));
+        Assert.Equal(text, File.ReadAllText(BackupPath));
+
+        rig.Controller.StartLevel(1);
+
+        ControllerErrorEventArgs warning = Assert.Single(rig.Errors);
+        Assert.StartsWith(
+            "Saved progress could not be used, so progress starts again from level 1. "
+            + "The old file was kept as progress.json.bak. "
+            + "progress.json: json: The text in the file could not be read.",
+            warning.Message);
+    }
+
+    [Fact]
     public void UnusableFile_IsReportedOnce_WhenALevelIsFirstAskedFor()
     {
-        PutOnDisk("{ \"version\": 2, \"highestUnlockedLevel\": 3, \"bestTimes\": {} }");
+        PutOnDisk("{ \"version\": 2, \"highestEarnedLevel\": 3, \"bestTimes\": {} }");
         ControllerRig rig = Open();
 
         rig.Controller.StartLevel(1);
@@ -477,7 +501,7 @@ public sealed class GameControllerProgressTests : IDisposable
             + "The old file could not be set aside and will be replaced at the next save. "
             + "progress.json: json: ",
             warning.Message);
-        Assert.Equal(2, OnDisk().HighestUnlockedLevel);
+        Assert.Equal(2, OnDisk().HighestEarnedLevel);
     }
 
     [Fact]
@@ -489,9 +513,102 @@ public sealed class GameControllerProgressTests : IDisposable
         Finish(rig, level: 1, seconds: 60);
 
         SavedProgress saved = OnDisk();
-        Assert.Equal(2, saved.HighestUnlockedLevel);
+        Assert.Equal(2, saved.HighestEarnedLevel);
         Assert.Equal(60.0, saved.BestTimeFor(1)!.Value, 9);
         Assert.Equal("this is not a progress file", File.ReadAllText(BackupPath));
+    }
+
+    // ----- a progress file that cannot be read at all
+
+    /// <summary>The game being opened while another program has the progress file open and is not sharing it.</summary>
+    private ControllerRig OpenWhileTheFileIsLocked()
+    {
+        using (new FileStream(ProgressPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            return Open();
+        }
+    }
+
+    [Fact]
+    public void UnreadableFile_IsLeftAlone_AndThisSessionIsNotSavedOverIt()
+    {
+        PutOnDisk(4, (1, 61.25), (2, 48.5), (3, 70.0));
+        string before = File.ReadAllText(ProgressPath);
+
+        ControllerRig rig = OpenWhileTheFileIsLocked();
+
+        // Nothing could be read, so this session starts from level 1.
+        Assert.Empty(rig.Log);
+        Assert.All(rig.Controller.Levels, level =>
+        {
+            Assert.Equal(level.Number == 1, level.IsUnlocked);
+            Assert.Null(level.BestTimeSeconds);
+        });
+
+        Finish(rig, level: 1, seconds: 60);
+
+        // The finish counts for as long as the game stays open...
+        Assert.True(rig.Controller.Levels[1].IsUnlocked);
+        Assert.Equal(60.0, rig.Controller.Levels[0].BestTimeSeconds!.Value, 9);
+
+        // ...but what the player had on disk is not replaced by it, nor set aside.
+        Assert.Equal(before, File.ReadAllText(ProgressPath));
+        Assert.False(File.Exists(BackupPath));
+        Assert.Equal(4, OnDisk().HighestEarnedLevel);
+    }
+
+    [Fact]
+    public void UnreadableFile_IsReportedOnce_WhenALevelIsFirstAskedFor()
+    {
+        PutOnDisk(2, (1, 61.25));
+        ControllerRig rig = OpenWhileTheFileIsLocked();
+
+        rig.Controller.StartLevel(1);
+
+        Assert.Equal(new[] { "Warning", "State MainMenu>Countdown", "Frame" }, rig.Log);
+        ControllerErrorEventArgs warning = Assert.Single(rig.Errors);
+        Assert.Equal(ErrorSeverity.Warning, warning.Severity);
+        Assert.Equal("progress.json", warning.SourceFile);
+        Assert.StartsWith(
+            "Saved progress could not be read, so this session starts from level 1 and will not be saved. "
+            + "The file was left as it is. "
+            + "progress.json: file: The file could not be read. ",
+            warning.Message);
+        Assert.DoesNotContain(_folder.FullPath, warning.Message);
+
+        rig.Controller.ReturnToMenu();
+        rig.Controller.StartLevel(1);
+
+        Assert.Single(rig.Errors);
+    }
+
+    [Fact]
+    public void UnreadableFile_FinishingLevelsRaisesNoFurtherWarnings()
+    {
+        PutOnDisk(2, (1, 61.25));
+        ControllerRig rig = OpenWhileTheFileIsLocked();
+
+        Finish(rig, level: 1, seconds: 60);
+        Finish(rig, level: 2, seconds: 50);
+
+        // The one warning said the session would not be saved. Not saving is then not a failure.
+        Assert.Single(rig.Errors);
+        Assert.StartsWith("Saved progress could not be read", rig.Errors[0].Message);
+    }
+
+    [Fact]
+    public void UnreadableFile_TheNextTimeTheGameOpens_TheProgressIsBack()
+    {
+        PutOnDisk(3, (1, 61.25));
+        ControllerRig unlucky = OpenWhileTheFileIsLocked();
+        Finish(unlucky, level: 1, seconds: 50);
+
+        ControllerRig next = Open();
+        next.Controller.StartLevel(3);
+
+        Assert.Empty(next.Errors);
+        Assert.Equal(GameState.Countdown, next.Controller.State);
+        Assert.Equal(61.25, next.Controller.Levels[0].BestTimeSeconds);
     }
 
     // ----- a save that fails
@@ -543,7 +660,7 @@ public sealed class GameControllerProgressTests : IDisposable
         Assert.Single(rig.Errors);
         ProgressLoadResult saved = new ProgressRepository(path, GameController.LevelCount).Load();
         Assert.Equal(ProgressLoadOutcome.Loaded, saved.Outcome);
-        Assert.Equal(2, saved.Progress.HighestUnlockedLevel);
+        Assert.Equal(2, saved.Progress.HighestEarnedLevel);
         Assert.Equal(60.0, saved.Progress.BestTimeFor(1)!.Value, 9);
     }
 

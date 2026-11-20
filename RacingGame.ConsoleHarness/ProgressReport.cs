@@ -79,11 +79,11 @@ internal static class ProgressReport
 
         ProgressLoadResult loaded = repository.Load();
         Console.WriteLine(
-            $"  Read back: {loaded.Outcome}, levels 1 to {loaded.Progress.HighestUnlockedLevel} unlocked," +
+            $"  Read back: {loaded.Outcome}, levels 1 to {loaded.Progress.HighestEarnedLevel} unlocked," +
             $" level 1 best {loaded.Progress.BestTimeFor(1):0.000} s");
 
         return loaded.Outcome == ProgressLoadOutcome.Loaded
-            && loaded.Progress.HighestUnlockedLevel == progress.HighestUnlockedLevel
+            && loaded.Progress.HighestEarnedLevel == progress.HighestEarnedLevel
             && loaded.Progress.BestTimeFor(1) == progress.BestTimeFor(1)
             && loaded.Progress.BestTimes.Count == 1;
     }
@@ -92,7 +92,7 @@ internal static class ProgressReport
     {
         Console.WriteLine("  The level list a new controller builds from that file:");
 
-        IGameController controller = new GameController(
+        using IGameController controller = new GameController(
             new ScriptedTickSource(), new GameControllerOptions { ProgressFile = progressFile });
         foreach (LevelInfo level in controller.Levels)
         {
@@ -120,13 +120,13 @@ internal static class ProgressReport
         ProgressLoadResult loaded = repository.Load();
         Console.WriteLine($"      {loaded.Outcome}: {loaded.Problem}");
         Console.WriteLine(
-            $"      kept as {loaded.BackupFileName ?? "(nothing)"}, progress back to level {loaded.Progress.HighestUnlockedLevel}");
+            $"      kept as {loaded.BackupFileName ?? "(nothing)"}, progress back to level {loaded.Progress.HighestEarnedLevel}");
 
         return loaded.Outcome == ProgressLoadOutcome.Reset
             && loaded.BackupFileName == repository.FileName + ProgressRepository.BackupSuffix
             && File.Exists(repository.BackupPath)
             && !File.Exists(repository.FilePath)
-            && loaded.Progress.HighestUnlockedLevel == 1
+            && loaded.Progress.HighestEarnedLevel == 1
             && loaded.Progress.BestTimes.Count == 0;
     }
 

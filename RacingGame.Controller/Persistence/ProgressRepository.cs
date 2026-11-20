@@ -1,4 +1,3 @@
-using System.Security;
 using System.Text;
 
 namespace RacingGame.Controller.Persistence;
@@ -14,9 +13,11 @@ namespace RacingGame.Controller.Persistence;
 /// loses power part-way, the old file is still whole.
 /// </para>
 /// <para>
-/// Loading never stops the game. A file that cannot be read or fails a check is kept under
-/// the name <c>progress.json.bak</c> and the player starts again from level 1; the result says
-/// what was wrong so the player can be told.
+/// Loading never stops the game. A file that was read and fails a check is kept under the
+/// name <c>progress.json.bak</c> and the player starts again from level 1. A file that could
+/// not be opened or read at all (locked by another program, permission refused) is left
+/// exactly as it is, because nothing is known about what it holds. Either way the result
+/// says what was wrong so the player can be told.
 /// </para>
 /// <para>A repository holds no state between calls.</para>
 /// </remarks>
@@ -35,7 +36,7 @@ public sealed class ProgressRepository
     public const long MaxFileBytes = 64 * 1024;
 
     /// <summary>The field reported in <see cref="ProgressLoadResult.Problem"/> when the file itself is the problem.</summary>
-    public const string FileField = "file";
+    public const string FileField = FileProblems.FileField;
 
     private const string TempSuffix = ".tmp";
 
@@ -95,7 +96,8 @@ public sealed class ProgressRepository
 
     /// <summary>
     /// Reads the progress file. Problems with the file are never thrown: a missing file means a
-    /// new player, and an unusable one is set aside and reported in the result.
+    /// new player, one that was read and fails a check is set aside, and one that could not be
+    /// read at all is left alone. The result says which.
     /// </summary>
     public ProgressLoadResult Load()
     {
@@ -118,12 +120,22 @@ public sealed class ProgressRepository
         }
         catch (ProgressFormatException ex)
         {
-            // The file is closed by now, so it can be moved.
+            // The content was read and failed a check. The file is closed by now, so it can be moved.
             bool setAside = TrySetAside();
             return new ProgressLoadResult(SavedProgress.Fresh, ProgressLoadOutcome.Reset)
             {
                 Problem = $"{FileName}: {ex.Field}: {ex.Reason}",
                 BackupFileName = setAside ? Path.GetFileName(BackupPath) : null,
+            };
+        }
+        catch (Exception ex) when (FileProblems.IsFileProblem(ex))
+        {
+            // The file could not be opened or read. That says nothing about what is in it: it
+            // may be perfectly good and only locked for a moment. So it is neither moved nor
+            // judged, and the caller must not save over it.
+            return new ProgressLoadResult(SavedProgress.Fresh, ProgressLoadOutcome.Unreadable)
+            {
+                Problem = $"{FileName}: {FileField}: The file could not be read. {FileProblems.Describe(ex, FilePath)}",
             };
         }
     }
@@ -139,11 +151,11 @@ public sealed class ProgressRepository
     {
         ArgumentNullException.ThrowIfNull(progress);
 
-        // Best times only exist for unlocked levels, so this one check covers them too.
-        if (progress.HighestUnlockedLevel > _levelCount)
+        // Best times only exist for levels up to the highest one earned, so this one check covers them too.
+        if (progress.HighestEarnedLevel > _levelCount)
         {
             throw new ArgumentException(
-                $"Level {progress.HighestUnlockedLevel} is marked as unlocked but the game has {_levelCount} levels.",
+                $"Level {progress.HighestEarnedLevel} is marked as earned but the game has {_levelCount} levels.",
                 nameof(progress));
         }
 
@@ -167,14 +179,17 @@ public sealed class ProgressRepository
 
             File.Move(tempPath, FilePath, overwrite: true);
         }
-        catch (Exception ex) when (IsFileProblem(ex))
+        catch (Exception ex) when (FileProblems.IsFileProblem(ex))
         {
             TryDelete(tempPath);
-            throw new ProgressSaveException(FileName, "The file could not be saved. " + ex.Message, ex);
+            throw new ProgressSaveException(
+                FileName, "The file could not be saved. " + FileProblems.Describe(ex, FilePath), ex);
         }
     }
 
     /// <summary>The text of the file, or null if it vanished between being found and being opened.</summary>
+    /// <exception cref="ProgressFormatException">The file is larger than a progress file can be.</exception>
+    /// <exception cref="IOException">The file could not be opened or read. Other file-system exceptions are possible too.</exception>
     private string? ReadText()
     {
         try
@@ -194,10 +209,6 @@ public sealed class ProgressRepository
         {
             return null;
         }
-        catch (Exception ex) when (IsFileProblem(ex))
-        {
-            throw new ProgressFormatException(FileField, "The file could not be read. " + ex.Message, ex);
-        }
     }
 
     private bool TrySetAside()
@@ -207,7 +218,7 @@ public sealed class ProgressRepository
             File.Move(FilePath, BackupPath, overwrite: true);
             return true;
         }
-        catch (Exception ex) when (IsFileProblem(ex))
+        catch (Exception ex) when (FileProblems.IsFileProblem(ex))
         {
             return false;
         }
@@ -219,12 +230,9 @@ public sealed class ProgressRepository
         {
             File.Delete(path);
         }
-        catch (Exception ex) when (IsFileProblem(ex))
+        catch (Exception ex) when (FileProblems.IsFileProblem(ex))
         {
             // A leftover temporary file is harmless: the next save writes over it.
         }
     }
-
-    private static bool IsFileProblem(Exception ex) =>
-        ex is IOException or UnauthorizedAccessException or SecurityException or NotSupportedException;
 }

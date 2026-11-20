@@ -1,4 +1,5 @@
 using RacingGame.Controller.Persistence;
+using RacingGame.Controller.Tracks;
 
 namespace RacingGame.Tests.Persistence;
 

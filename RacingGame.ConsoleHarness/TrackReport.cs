@@ -1,5 +1,6 @@
-using RacingGame.Controller;
 using RacingGame.Controller.Persistence;
+using RacingGame.Controller.Tracks;
+using RacingGame.Controller;
 
 namespace RacingGame.ConsoleHarness;
 
@@ -34,7 +35,7 @@ internal static class TrackReport
         string folder = new GameControllerOptions().TracksFolder;
         Console.WriteLine($"  The level list, read from the {GameControllerOptions.DefaultTracksFolderName} folder beside the program:");
 
-        IGameController controller = new GameController(
+        using IGameController controller = new GameController(
             new ScriptedTickSource(), new GameControllerOptions { ProgressFile = null });
         foreach (LevelInfo level in controller.Levels)
         {

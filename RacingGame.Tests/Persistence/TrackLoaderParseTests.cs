@@ -1,4 +1,5 @@
 using RacingGame.Controller.Persistence;
+using RacingGame.Controller.Tracks;
 using RacingGame.Tests.TestDoubles;
 
 namespace RacingGame.Tests.Persistence;
@@ -112,6 +113,48 @@ public class TrackLoaderParseTests
         Assert.Equal(FileName, error.FileName);
         Assert.Contains("not valid JSON", error.Reason);
         Assert.NotNull(error.InnerException);
+    }
+
+    /// <summary>
+    /// Track files whose text holds an escape such as <c>\uD800</c>: half of a character that
+    /// is written in two parts. <c>JsonDocument.Parse</c> lets it through, and only reading
+    /// the text finds it.
+    /// </summary>
+    public static TheoryData<string> TracksWithHalfACharacter => new()
+    {
+        // in a value
+        new TrackFileBuilder().Set("name", "\"Oval \\uD800\"").Build(),
+        new TrackFileBuilder().Set("crashPolicy", "\"\\uD800\"").Build(),
+        new TrackFileBuilder().Set("background", "\"\\uDC00.png\"").Build(),
+        new TrackFileBuilder().Set("grid", "[\"\\uD800\"]").Build(),
+
+        // the first half followed by an ordinary letter instead of the second half
+        new TrackFileBuilder().Set("name", "\"Oval \\uD800A\"").Build(),
+
+        // in a field name: one the loader knows, and one it does not
+        new TrackFileBuilder().Build().Replace("\"col\"", "\"c\\uD800l\""),
+        new TrackFileBuilder().Set("extra", "1").Build().Replace("\"extra\"", "\"ex\\uD800tra\""),
+    };
+
+    [Theory]
+    [MemberData(nameof(TracksWithHalfACharacter))]
+    public void EscapeThatIsHalfACharacter_IsReportedAgainstJson(string json)
+    {
+        TrackValidationException error = Fail(json);
+
+        Assert.Equal(TrackLoader.JsonField, error.Field);
+        Assert.Equal(FileName, error.FileName);
+        Assert.StartsWith("The text in the file could not be read.", error.Reason);
+        Assert.IsType<InvalidOperationException>(error.InnerException);
+    }
+
+    [Fact]
+    public void EscapedCharacterWrittenInBothParts_IsRead()
+    {
+        // The chequered flag, U+1F3C1, written the way JSON escapes it.
+        TrackLoadResult result = Parse(new TrackFileBuilder().Set("name", "\"Finish \\uD83C\\uDFC1\"").Build());
+
+        Assert.Equal("Finish \U0001F3C1", result.Track.Name);
     }
 
     [Theory]

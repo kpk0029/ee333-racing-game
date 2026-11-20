@@ -191,8 +191,8 @@ public class GameControllerRaceEventsTests
 
         Assert.Equal(GameState.Crashed, rig.Controller.State);
         Assert.False(rig.Ticks.IsRunning);
-        Assert.Equal(new[] { "Crash", "State Racing>Crashed" }, rig.Log);
-        Assert.True(Assert.Single(rig.Crashes).RestartRequired);
+        Assert.Equal(new[] { "WallHit", "State Racing>Crashed" }, rig.Log);
+        Assert.True(Assert.Single(rig.WallHits).RestartRequired);
         Assert.Equal(4.0, rig.StateChanges[^1].Snapshot!.ElapsedSeconds, 9);
     }
 
@@ -207,8 +207,8 @@ public class GameControllerRaceEventsTests
 
         Assert.Equal(GameState.Racing, rig.Controller.State);
         Assert.True(rig.Ticks.IsRunning);
-        Assert.Equal(new[] { "Crash" }, rig.Log);
-        Assert.False(Assert.Single(rig.Crashes).RestartRequired);
+        Assert.Equal(new[] { "WallHit" }, rig.Log);
+        Assert.False(Assert.Single(rig.WallHits).RestartRequired);
     }
 
     [Theory]
@@ -232,7 +232,7 @@ public class GameControllerRaceEventsTests
     public void HandlerThatRestartsStraightFromACrash_SeesEventsInOrder()
     {
         var rig = new ControllerRig();
-        rig.Controller.Crashed += (_, _) => rig.Controller.RestartLevel();
+        rig.Controller.WallHit += (_, _) => rig.Controller.RestartLevel();
         rig.StartRace();
         rig.Log.Clear();
 
@@ -241,7 +241,7 @@ public class GameControllerRaceEventsTests
         // The restart was asked for in the middle of the crash being announced. The view
         // still hears about the crash first and the restart second.
         Assert.Equal(
-            new[] { "Crash", "State Racing>Crashed", "State Crashed>Countdown", "Frame" },
+            new[] { "WallHit", "State Racing>Crashed", "State Crashed>Countdown", "Frame" },
             rig.Log);
         Assert.Equal(GameState.Countdown, rig.Controller.State);
         Assert.True(rig.Ticks.IsRunning);
@@ -252,8 +252,8 @@ public class GameControllerRaceEventsTests
     {
         var rig = new ControllerRig();
         var lateLog = new List<string>();
-        rig.Controller.Crashed += (_, _) => rig.Controller.RestartLevel();
-        rig.Controller.Crashed += (_, _) => lateLog.Add("Crash");
+        rig.Controller.WallHit += (_, _) => rig.Controller.RestartLevel();
+        rig.Controller.WallHit += (_, _) => lateLog.Add("WallHit");
         rig.Controller.StateChanged += (_, e) => lateLog.Add($"State {e.Previous}>{e.Current}");
         rig.StartRace();
         lateLog.Clear();
@@ -262,7 +262,7 @@ public class GameControllerRaceEventsTests
 
         // Each event reaches all of its subscribers before the next one is raised, so a
         // second listener (a sound player, say) is not told about the restart before the crash.
-        Assert.Equal(new[] { "Crash", "State Racing>Crashed", "State Crashed>Countdown" }, lateLog);
+        Assert.Equal(new[] { "WallHit", "State Racing>Crashed", "State Crashed>Countdown" }, lateLog);
     }
 
     [Fact]
@@ -271,7 +271,7 @@ public class GameControllerRaceEventsTests
         var rig = new ControllerRig();
         rig.StartRace();
         bool shouldThrow = true;
-        rig.Controller.Crashed += (_, _) =>
+        rig.Controller.WallHit += (_, _) =>
         {
             if (shouldThrow)
             {

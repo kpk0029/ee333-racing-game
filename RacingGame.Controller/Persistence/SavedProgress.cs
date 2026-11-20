@@ -14,27 +14,27 @@ public sealed class SavedProgress
     private readonly SortedDictionary<int, double> _bestTimes = new();
 
     /// <summary>Creates a record of progress.</summary>
-    /// <param name="highestUnlockedLevel">The highest level the player has earned, 1 or more.</param>
+    /// <param name="highestEarnedLevel">The highest level the player has earned, 1 or more.</param>
     /// <param name="bestTimes">Best time in seconds by level number, for the levels that have been finished.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="highestUnlockedLevel"/> is below 1.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="highestEarnedLevel"/> is below 1.</exception>
     /// <exception cref="ArgumentException">
-    /// A best time is zero, negative or not a finite number, or belongs to a level that is not unlocked.
+    /// A best time is zero, negative or not a finite number, or belongs to a level above the highest one earned.
     /// </exception>
-    public SavedProgress(int highestUnlockedLevel, IReadOnlyDictionary<int, double> bestTimes)
+    public SavedProgress(int highestEarnedLevel, IReadOnlyDictionary<int, double> bestTimes)
     {
         ArgumentNullException.ThrowIfNull(bestTimes);
-        if (highestUnlockedLevel < 1)
+        if (highestEarnedLevel < 1)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(highestUnlockedLevel), highestUnlockedLevel, "Level 1 is always unlocked, so this must be at least 1.");
+                nameof(highestEarnedLevel), highestEarnedLevel, "Level 1 is always unlocked, so this must be at least 1.");
         }
 
         foreach ((int level, double seconds) in bestTimes)
         {
-            if (level < 1 || level > highestUnlockedLevel)
+            if (level < 1 || level > highestEarnedLevel)
             {
                 throw new ArgumentException(
-                    $"Level {level} has a best time but only levels 1 to {highestUnlockedLevel} are unlocked.",
+                    $"Level {level} has a best time but only levels 1 to {highestEarnedLevel} have been earned.",
                     nameof(bestTimes));
             }
 
@@ -48,7 +48,7 @@ public sealed class SavedProgress
             _bestTimes.Add(level, seconds);
         }
 
-        HighestUnlockedLevel = highestUnlockedLevel;
+        HighestEarnedLevel = highestEarnedLevel;
         BestTimes = new ReadOnlyDictionary<int, double>(_bestTimes);
     }
 
@@ -57,9 +57,10 @@ public sealed class SavedProgress
 
     /// <summary>
     /// The highest level the player has earned by finishing the one before it. Levels 1 to this
-    /// number are unlocked.
+    /// number are unlocked. A level past it can be open too, but only to get past a track file that
+    /// cannot be used, and that is worked out each time the game opens and never saved.
     /// </summary>
-    public int HighestUnlockedLevel { get; }
+    public int HighestEarnedLevel { get; }
 
     /// <summary>Best time in seconds by level number, in level order. A level never finished has no entry.</summary>
     public IReadOnlyDictionary<int, double> BestTimes { get; }
