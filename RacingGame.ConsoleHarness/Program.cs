@@ -6,10 +6,8 @@ using RacingGame.Controller.Loop;
 namespace RacingGame.ConsoleHarness;
 
 /// <summary>
-/// Headless smoke run for the controller: no window and no model.
-/// It shows the input layer, the game loop, the GameController facade, the track files and
-/// the progress file working on any operating system.
-/// Run it with: dotnet run --project RacingGame.ConsoleHarness
+/// Headless smoke test for the controller (input, loop, GameController, tracks, progress).
+/// Run: dotnet run --project RacingGame.ConsoleHarness
 /// </summary>
 internal static class Program
 {
@@ -32,8 +30,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// Plays a fixed list of key events against simulated time and prints what the
-    /// game loop sees. Same script, same output, every run.
+    /// Plays scripted key events on simulated time. Deterministic output.
     /// </summary>
     private static void RunScriptedInput()
     {
@@ -47,7 +44,7 @@ internal static class Program
         float steerTarget = 0f;
         ControlInput latest = ControlInput.None;
 
-        // This lambda is one simulation step. Physics, collision and laps join it later.
+        // One sim step. Physics/collision/laps go here later.
         var loop = new GameLoop(stepSeconds =>
         {
             ControlInput raw = input.Poll();
@@ -102,7 +99,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// Runs the loop from a real clock and checks that simulated time keeps up with it.
+    /// Runs on a real clock and checks sim time keeps up.
     /// </summary>
     private static bool RunRealTime()
     {
@@ -159,8 +156,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// A game controller stops its tick source from inside a tick, at the moment a race ends.
-    /// Checks that the real-clock source stops there and then and can be started again.
+    /// Checks the tick source can be stopped from inside a tick (like at race end) and restarted.
     /// </summary>
     private static bool RunStopFromInsideATick()
     {
@@ -188,7 +184,7 @@ internal static class Program
         tickSource.Start();
         bool stoppedInTime = stopped.Wait(patience);
 
-        // Long enough for several more ticks, none of which should come.
+        // Wait long enough that extra ticks would show up.
         Thread.Sleep(TimeSpan.FromSeconds(0.1));
         bool stayedStopped = Volatile.Read(ref ticks) == StopOnTick && !tickSource.IsRunning;
 

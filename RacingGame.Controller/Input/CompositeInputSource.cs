@@ -1,12 +1,10 @@
 namespace RacingGame.Controller.Input;
 
 /// <summary>
-/// Merges several input sources into one, so that any of them can drive the car
-/// (for example keyboard and joystick at the same time).
+/// Combines input sources (e.g. keyboard + joystick).
 /// </summary>
 /// <remarks>
-/// Throttle and brake take the largest value from any source. Steer takes the value
-/// furthest from centre; on an exact tie the source listed first wins.
+/// Throttle/brake use the max; steer uses whichever is furthest from center (first wins ties).
 /// </remarks>
 public sealed class CompositeInputSource : IInputSource
 {
@@ -24,7 +22,7 @@ public sealed class CompositeInputSource : IInputSource
             }
         }
 
-        // Copy, so later changes to the caller's array cannot affect this object.
+        // Defensive copy.
         _sources = (IInputSource[])sources.Clone();
     }
 

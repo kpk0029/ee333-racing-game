@@ -1,7 +1,7 @@
 namespace RacingGame.Controller.Loop;
 
 /// <summary>
-/// Where real time comes from. The game loop does not own a timer; it is handed one.
+/// Source of real time. The loop is given one instead of owning a timer.
 /// </summary>
 /// <remarks>
 /// Implementations:
@@ -13,7 +13,7 @@ namespace RacingGame.Controller.Loop;
 /// </remarks>
 public interface ITickSource
 {
-    /// <summary>Raised repeatedly while running, with the real time since the previous tick.</summary>
+    /// <summary>Raised each tick with seconds since the last one.</summary>
     event EventHandler<TickEventArgs>? Tick;
 
     /// <summary>True between <see cref="Start"/> and <see cref="Stop"/>.</summary>

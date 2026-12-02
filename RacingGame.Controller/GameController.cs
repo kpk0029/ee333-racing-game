@@ -4,29 +4,18 @@ using RacingGame.Controller.Loop;
 namespace RacingGame.Controller;
 
 /// <summary>
-/// The one class the view talks to. It owns the game state, turns key events into driving
-/// input, runs the fixed-step loop and reports back through events.
+/// Main controller the view talks to. Owns the game state, turns key events into input,
+/// runs the fixed-step loop and reports back through events.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Real so far: the state machine, key handling, the countdown, the race clock, the time
-/// limit, every event, the level list, which is read from the track files when the
-/// controller is created, and best times and unlocks, which are read from the progress file
-/// then and saved to it each time a finish changes them. Not here yet: the car does not
-/// move, and nothing detects walls or laps. Those rules arrive in milestone 5 and report in
-/// through <see cref="ReportWallHit"/> and <see cref="ReportLapCompleted"/>.
-/// </para>
-/// <para>
-/// This class does three jobs: the flow from state to state, the clock, and the queue of
-/// events for the view. The levels and the player's progress are kept by
-/// <see cref="LevelProgression"/>, and everything that belongs to one attempt at a level by
-/// <see cref="RaceAttempt"/>.
-/// </para>
-/// <para>Not thread-safe: see the remarks on <see cref="IGameController"/>.</para>
+/// Handles state flow, the clock and the event queue. Levels/progress live in
+/// <see cref="LevelProgression"/>, per-attempt state in <see cref="RaceAttempt"/>.
+/// Car movement, walls and laps come in M5 via <see cref="ReportWallHit"/> and
+/// <see cref="ReportLapCompleted"/>. Not thread-safe.
 /// </remarks>
 public sealed class GameController : IGameController
 {
-    /// <summary>How many levels the game has. Level n is read from <c>level{n}.json</c>.</summary>
+    /// <summary>Number of levels. Level n loads from <c>level{n}.json</c>.</summary>
     public const int LevelCount = 5;
 
     private readonly GameStateMachine _machine = new();
@@ -37,36 +26,26 @@ public sealed class GameController : IGameController
     private readonly LevelProgression _progression;
     private readonly long _countdownSteps;
 
-    // Events wait in this queue while the controller is part-way through a change, and are
-    // raised in order once it is consistent again. A handler may call straight back into the
-    // controller (RestartLevel from a WallHit handler, say); the events from that call join
-    // the queue behind the ones already waiting, so the view always sees them in the order
-    // things happened.
+    // Events are queued during a change and raised in order once state is consistent.
+    // Handlers can call back in (e.g. RestartLevel from WallHit); those events go to the
+    // back of the queue so ordering is preserved.
     private readonly Queue<Action> _pendingEvents = new();
     private bool _deliveringEvents;
 
-    // True while the game loop is running the steps of a tick. Simulating and raising events
-    // never overlap: no tick is simulated while a handler is running (see OnTick), and no
-    // handler is run while a step is half done (see DeliverEvents).
+    // True while a tick's steps are running. Stepping and event delivery never overlap.
     private bool _stepping;
 
-    // The attempt at the loaded level. Null when no level is loaded (main menu, controls screen).
+    // Null when no level is loaded (menu, controls).
     private RaceAttempt? _attempt;
     private bool _resyncOnNextTick;
     private bool _disposed;
 
-    /// <param name="tickSource">
-    /// Where real time comes from. The controller starts it when a level starts and stops it
-    /// whenever nothing needs simulating (menus, pause, the end of a race).
-    /// </param>
-    /// <param name="options">Settings. Null means every default.</param>
+    /// <param name="tickSource">Real-time source. Started on level start, stopped when idle.</param>
+    /// <param name="options">Settings, or null for defaults.</param>
     /// <remarks>
-    /// The track files and the progress file are read here. A level whose file is missing or
-    /// fails a check does not stop the game: it is listed in <see cref="Levels"/> as
-    /// unavailable, with the reason. Nor does a progress file that cannot be used: one that was
-    /// read and fails a check is set aside and progress starts again; one that could not be read
-    /// at all is left alone and this session is not saved. Either way the first
-    /// <see cref="StartLevel"/> raises a warning.
+    /// Reads track and progress files. Bad track files mark that level unavailable instead of
+    /// throwing. A corrupt progress file is set aside and progress resets; an unreadable one
+    /// disables saving for the session. Both cases warn on the first <see cref="StartLevel"/>.
     /// </remarks>
     public GameController(ITickSource tickSource, GameControllerOptions? options = null)
     {
@@ -97,7 +76,7 @@ public sealed class GameController : IGameController
 
         _keyboard = new KeyboardInputSource(options.Bindings);
 
-        // A serial joystick joins here later as a second source.
+        // TODO: add serial joystick as a second source.
         _inputSource = new CompositeInputSource(_keyboard);
 
         _progression = new LevelProgression(options.TracksFolder, LevelCount, _loop.StepSeconds, options.ProgressFile);
@@ -128,15 +107,12 @@ public sealed class GameController : IGameController
     public IReadOnlyList<LevelInfo> Levels => _progression.Levels;
 
     /// <summary>
-    /// Stands in for the race rules until milestone 5 builds them. It is called once in every
-    /// race step, at the point where the rules will run: after the clock has moved on and the
-    /// time limit has been checked. Only the tests set it. Milestone 5
-    /// replaces it with the real physics, collision and lap rules, which report in through
-    /// <see cref="ReportWallHit"/> and <see cref="ReportLapCompleted"/> just as a test does.
+    /// Test hook for race rules until M5. Called once per race step, after the clock
+    /// advances and the time limit is checked.
     /// </summary>
     internal Action? RaceRulesStandIn { get; set; }
 
-    // The attempt under way. Only asked for in states that have a level loaded.
+    // Only valid when a level is loaded.
     private RaceAttempt Attempt => _attempt ?? throw new InvalidOperationException("No level is loaded.");
 
     /// <inheritdoc />
@@ -172,8 +148,7 @@ public sealed class GameController : IGameController
             return;
         }
 
-        // A progress file that could not be used when the game opened is reported once, the
-        // first time a level is asked for.
+        // Report a bad progress file once, on the first level start.
         QueueProgressWarning(_progression.TakeLoadWarning());
 
         LevelSlot level = _progression.Slot(levelNumber);
@@ -257,7 +232,7 @@ public sealed class GameController : IGameController
             return;
         }
 
-        // Auto-repeat of a held key is not a fresh press, so holding Escape toggles pause once.
+        // Ignore auto-repeat so holding Escape only toggles pause once.
         bool freshPress = _keyboard.KeyDown(key);
 
         if (!freshPress
@@ -296,12 +271,11 @@ public sealed class GameController : IGameController
 
         if (State is GameState.Countdown or GameState.Racing)
         {
-            // The clock runs only in these two states, and it was this controller that started
-            // it. In any other state the tick source is left exactly as it is.
+            // We only started the clock in these states, so only stop it here.
             StopClock();
         }
 
-        // Nothing more is raised, not even what was already waiting.
+        // Drop any pending events.
         _pendingEvents.Clear();
     }
 
@@ -311,14 +285,8 @@ public sealed class GameController : IGameController
     /// <inheritdoc />
     public void ReleaseAllKeys() => _keyboard.ReleaseAll();
 
-    /// <summary>
-    /// For the race rules (milestone 5): the car hit a wall. Raises <see cref="WallHit"/>.
-    /// Ignored unless the state is <see cref="GameState.Racing"/>.
-    /// </summary>
-    /// <param name="restartRequired">
-    /// True when the level's crash rule ends the attempt, which moves the game to
-    /// <see cref="GameState.Crashed"/>. False when the car is only stopped at the wall.
-    /// </param>
+    /// <summary>Car hit a wall. Raises <see cref="WallHit"/>. Ignored unless racing.</summary>
+    /// <param name="restartRequired">True if the crash ends the attempt (goes to Crashed).</param>
     internal void ReportWallHit(bool restartRequired)
     {
         if (_disposed || State != GameState.Racing)
@@ -339,11 +307,10 @@ public sealed class GameController : IGameController
     }
 
     /// <summary>
-    /// For the race rules (milestone 5): the car crossed the finish line with every
-    /// checkpoint done. Raises <see cref="LapCompleted"/> and, on the last lap, finishes
-    /// the race. Ignored unless the state is <see cref="GameState.Racing"/>.
+    /// Valid lap completed. Raises <see cref="LapCompleted"/> and finishes the race on the
+    /// last lap. Ignored unless racing.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The race has not run a single step yet.</exception>
+    /// <exception cref="InvalidOperationException">No race step has run yet.</exception>
     internal void ReportLapCompleted()
     {
         if (_disposed || State != GameState.Racing || _attempt is null)
@@ -354,8 +321,7 @@ public sealed class GameController : IGameController
         RaceAttempt attempt = _attempt;
         if (attempt.RaceSteps == 0)
         {
-            // A lap takes time. One reported before the race clock has moved is a mistake in
-            // the rules, and letting it through would record a best time of zero.
+            // A zero-time lap is a rules bug and would save a best time of 0.
             throw new InvalidOperationException("A lap cannot be completed before the race has run a step.");
         }
 
@@ -372,7 +338,7 @@ public sealed class GameController : IGameController
 
         if (attempt.LapsCompleted >= level.Laps)
         {
-            // A save that fails is a warning between the last lap and the change to Finished.
+            // Save failure is just a warning, raised before the switch to Finished.
             QueueProgressWarning(_progression.RecordFinish(level, totalSeconds));
             Apply(GameTrigger.FinishRace);
         }
@@ -380,10 +346,8 @@ public sealed class GameController : IGameController
         DeliverEvents();
     }
 
-    /// <summary>
-    /// Makes one move in the state machine and does what arriving in the new state calls for.
-    /// </summary>
-    /// <returns>False, with nothing changed, when the current state does not allow the move.</returns>
+    /// <summary>Fires a trigger and runs the entry logic for the new state.</summary>
+    /// <returns>False if the move isn't allowed (nothing changes).</returns>
     private bool Apply(GameTrigger trigger)
     {
         GameState previous = State;
@@ -415,25 +379,25 @@ public sealed class GameController : IGameController
         return true;
     }
 
-    /// <summary>Loads a level at its start line. Used for both a first start and a restart.</summary>
+    /// <summary>Loads a level at the start line. Used for start and restart.</summary>
     private void BeginLevel(LevelSlot level, GameTrigger trigger)
     {
         GameState previous = State;
         _machine.TryFire(trigger);
 
-        // A new attempt, so nothing carries over from the one before: clock, laps, input, steering.
+        // Fresh attempt: reset clock, laps, input and steering.
         _attempt = new RaceAttempt(level, _countdownSteps, _loop.WholeStepsWithin(level.TimeLimitSeconds));
 
         if (_attempt.CountdownStepsLeft == 0)
         {
-            // Countdown turned off: the view sees a single change, straight to Racing.
+            // No countdown, go straight to Racing.
             _machine.TryFire(GameTrigger.CountdownFinished);
         }
 
         StartClock();
         QueueStateChanged(previous);
 
-        // One frame right away, so the view can draw the start line before the first tick.
+        // Send a frame now so the view can draw the start line.
         QueueFrame();
     }
 
@@ -446,9 +410,8 @@ public sealed class GameController : IGameController
 
         if (_deliveringEvents)
         {
-            // A view handler has not returned yet. It may be showing a message box, whose own
-            // message loop lets the timer keep ticking. The game stands still until the
-            // handler is done, and the tick after that counts for one step at most.
+            // A handler is still running (e.g. a message box pumping the timer). Hold the
+            // game until it returns; the next tick is capped at one step.
             _resyncOnNextTick = true;
             return;
         }
@@ -456,15 +419,12 @@ public sealed class GameController : IGameController
         double elapsedSeconds = e.ElapsedSeconds;
         if (_resyncOnNextTick)
         {
-            // First tick after a start, a resume or a handler that held the game still. The
-            // source may report time that passed while nothing was being simulated, so this
-            // tick counts for one step at most.
+            // First tick after start/resume/stall: cap at one step so idle time isn't simulated.
             _resyncOnNextTick = false;
             elapsedSeconds = Math.Min(elapsedSeconds, _loop.StepSeconds);
         }
 
-        // The steps only queue their events. They are raised together once the tick is done,
-        // so a view handler never runs while a step is half finished.
+        // Events are queued during steps and raised after the tick finishes.
         _stepping = true;
         try
         {
@@ -472,7 +432,7 @@ public sealed class GameController : IGameController
         }
         catch
         {
-            // A step failed part-way. What it had queued describes a tick that never finished.
+            // Step threw, so throw out events from the unfinished tick.
             _pendingEvents.Clear();
             throw;
         }
@@ -484,7 +444,7 @@ public sealed class GameController : IGameController
         DeliverEvents();
     }
 
-    /// <summary>One fixed step of simulated time. Called by the game loop.</summary>
+    /// <summary>One fixed simulation step.</summary>
     private void Step(double stepSeconds)
     {
         switch (State)
@@ -513,22 +473,20 @@ public sealed class GameController : IGameController
 
         attempt.RaceSteps++;
 
-        // The time limit is checked before the race rules run. A step past the limit is not
-        // raced at all, so no lap can be completed on it and no best time can be above the limit.
+        // Check the time limit before the rules so no lap can finish past it.
         if (attempt.RaceSteps > attempt.TimeLimitSteps)
         {
             Apply(GameTrigger.TimeExpired);
             return;
         }
 
-        // Milestone 5 puts the race rules here, in this order: physics, collision and
-        // crash policy, laps. They report in through ReportWallHit and ReportLapCompleted.
+        // TODO (M5): physics, collision/crash, laps.
         RaceRulesStandIn?.Invoke();
     }
 
     private void StartClock()
     {
-        // Drop any fraction of a step left over from before the stop.
+        // Clear leftover partial step.
         _loop.Reset();
         _resyncOnNextTick = true;
         _tickSource.Start();
@@ -542,7 +500,7 @@ public sealed class GameController : IGameController
         LevelSlot level = attempt.Level;
         double stepSeconds = _loop.StepSeconds;
 
-        // CarX, CarY, CarHeadingRadians and CarSpeed stay at zero until milestone 5 moves the car.
+        // Car position/heading/speed stay 0 until M5.
         return new RaceSnapshot
         {
             State = State,
@@ -585,7 +543,7 @@ public sealed class GameController : IGameController
         _pendingEvents.Enqueue(() => ErrorOccurred?.Invoke(this, args));
     }
 
-    /// <summary>Queues what <see cref="LevelProgression"/> had to say about the progress file, if anything.</summary>
+    /// <summary>Queues any progress file warning from <see cref="LevelProgression"/>.</summary>
     private void QueueProgressWarning(ProgressWarning? warning)
     {
         if (warning is not null)
@@ -594,10 +552,7 @@ public sealed class GameController : IGameController
         }
     }
 
-    /// <summary>
-    /// Raises what the track loader had to say about a level's file that did not stop it
-    /// loading. Each warning is raised once, the first time the level starts.
-    /// </summary>
+    /// <summary>Raises non-fatal track loader warnings, once per level.</summary>
     private void ReportTrackWarnings(LevelSlot level)
     {
         foreach (string warning in level.UnreportedWarnings)
@@ -612,16 +567,13 @@ public sealed class GameController : IGameController
     {
         if (_stepping)
         {
-            // The race rules reported something from inside a step. It waits in the queue
-            // until the tick's steps are all done, and OnTick raises it then.
+            // Called from inside a step; OnTick raises it after the tick.
             return;
         }
 
         if (_deliveringEvents)
         {
-            // A handler called back into the controller while events were being raised.
-            // The loop further up the call stack raises what was just queued, after the
-            // current event has reached every one of its subscribers.
+            // Re-entrant call from a handler; the outer loop will deliver it.
             return;
         }
 

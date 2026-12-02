@@ -1,9 +1,7 @@
 namespace RacingGame.Controller;
 
 /// <summary>
-/// Holds the current <see cref="GameState"/> and the table of moves that are allowed.
-/// It knows nothing about cars, clocks or keys, which keeps the rules for "what can
-/// follow what" in one place that is easy to read and to test.
+/// Current <see cref="GameState"/> plus the table of allowed transitions. No game logic.
 /// </summary>
 public sealed class GameStateMachine
 {
@@ -42,7 +40,7 @@ public sealed class GameStateMachine
         [(GameState.Failed, GameTrigger.ReturnToMenu)] = GameState.MainMenu,
     };
 
-    /// <param name="initialState">Where to begin. The game itself always begins in the main menu.</param>
+    /// <param name="initialState">Starting state (the game uses MainMenu).</param>
     public GameStateMachine(GameState initialState = GameState.MainMenu)
     {
         if (!Enum.IsDefined(initialState))
@@ -57,19 +55,18 @@ public sealed class GameStateMachine
     public GameState State { get; private set; }
 
     /// <summary>
-    /// The state <paramref name="trigger"/> leads to from <paramref name="from"/>,
-    /// or null when that move is not allowed.
+    /// Target state for <paramref name="trigger"/> from <paramref name="from"/>, or null if not allowed.
     /// </summary>
     public static GameState? Next(GameState from, GameTrigger trigger) =>
         Transitions.TryGetValue((from, trigger), out GameState next) ? next : null;
 
-    /// <summary>True when <paramref name="trigger"/> is allowed in the current state.</summary>
+    /// <summary>True if <paramref name="trigger"/> is allowed now.</summary>
     public bool CanFire(GameTrigger trigger) => Transitions.ContainsKey((State, trigger));
 
     /// <summary>
-    /// Makes the move if the current state allows it.
+    /// Fires the trigger if allowed.
     /// </summary>
-    /// <returns>True if the move was made. False, with the state untouched, if it is not allowed here.</returns>
+    /// <returns>True if the state changed.</returns>
     public bool TryFire(GameTrigger trigger)
     {
         if (!Transitions.TryGetValue((State, trigger), out GameState next))

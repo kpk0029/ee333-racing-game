@@ -5,8 +5,7 @@ using RacingGame.Tests.TestDoubles;
 namespace RacingGame.Tests;
 
 /// <summary>
-/// Disposing the controller: it stops the clock it started, stops listening to the tick
-/// source, and from then on ignores every call and raises nothing.
+/// After Dispose: clock stopped, unsubscribed from ticks, all calls ignored.
 /// </summary>
 public class GameControllerDisposeTests
 {

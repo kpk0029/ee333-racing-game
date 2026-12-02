@@ -4,10 +4,8 @@ using RacingGame.Tests.TestDoubles;
 namespace RacingGame.Tests;
 
 /// <summary>
-/// While a view handler is still running, the game stands still. A handler that shows a
-/// message box does not return until the box is closed, and the box's own message loop lets
-/// the timer go on ticking in the meantime. Those ticks must not move the countdown or the
-/// race along behind the box.
+/// The game shouldn't advance while a handler is open (e.g. a message box that keeps
+/// the timer ticking).
 /// </summary>
 public sealed class GameControllerOpenHandlerTests : IDisposable
 {
@@ -18,8 +16,7 @@ public sealed class GameControllerOpenHandlerTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     /// <summary>
-    /// Stands in for a message box left open for this many ticks: the timer keeps firing
-    /// from inside the handler, as it does from a message box's own message loop.
+    /// Simulates a message box open for N ticks (timer fires from inside the handler).
     /// </summary>
     private static void KeepOpen(ControllerRig rig, int ticks) => rig.RunSteps(ticks);
 

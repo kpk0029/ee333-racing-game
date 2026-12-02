@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace RacingGame.Controller.Persistence;
 
 /// <summary>
-/// The text of a progress file: writes it, and reads it back with every value checked.
+/// Serializes and validates the progress file.
 /// </summary>
 /// <remarks>
 /// <code>
@@ -17,19 +17,18 @@ namespace RacingGame.Controller.Persistence;
 ///   }
 /// }
 /// </code>
-/// The game writes this file itself, so unlike a track file it must be plain JSON: no comments
-/// and no trailing commas. A field the game does not know is ignored.
+/// Strict JSON (no comments/trailing commas, unlike tracks). Unknown fields are ignored.
 /// </remarks>
 internal static class ProgressFormat
 {
-    /// <summary>The format this version of the game writes, and the only one it reads.</summary>
+    /// <summary>Current (and only supported) format version.</summary>
     public const int Version = 1;
 
     public const string VersionField = "version";
     public const string HighestEarnedField = "highestEarnedLevel";
     public const string BestTimesField = "bestTimes";
 
-    /// <summary>The text of a progress file. The same progress always gives the same text, on every system.</summary>
+    /// <summary>Serializes progress. Output is deterministic.</summary>
     public static string Write(SavedProgress progress)
     {
         ArgumentNullException.ThrowIfNull(progress);
@@ -53,7 +52,7 @@ internal static class ProgressFormat
         return Encoding.UTF8.GetString(buffer.ToArray()) + "\n";
     }
 
-    /// <summary>Reads and checks the text of a progress file. The first problem found is the one reported.</summary>
+    /// <summary>Parses and validates. Reports the first problem.</summary>
     /// <param name="json">The text of the file.</param>
     /// <param name="levelCount">How many levels the game has.</param>
     /// <exception cref="ProgressFormatException">The text fails a check.</exception>
@@ -67,7 +66,7 @@ internal static class ProgressFormat
         }
         catch (InvalidOperationException ex)
         {
-            // The text parsed as JSON but a name or a value in it could not be read.
+            // Valid JSON but a value couldn't be read.
             throw new ProgressFormatException(JsonText.JsonField, JsonText.UnreadableText(ex), ex);
         }
     }
@@ -174,7 +173,7 @@ internal static class ProgressFormat
                 throw new ProgressFormatException(field, $"Must be greater than 0 (found {JsonText.Format(time)}).");
             }
 
-            // Finishing a level earns the one after it, so a best time never sits above the highest level earned.
+            // Best times can't be past the highest earned level.
             if (level > highestEarned)
             {
                 throw new ProgressFormatException(
@@ -222,7 +221,7 @@ internal static class ProgressFormat
         return (int)number;
     }
 
-    /// <summary>True for "1", "2", "10"; false for "0", "01", "+1", " 1", "1.0" and anything else.</summary>
+    /// <summary>Strict positive integer check ("10" ok; "0", "01", "+1", "1.0" not).</summary>
     private static bool TryReadLevelNumber(string name, out int level)
     {
         level = 0;
@@ -256,8 +255,7 @@ internal sealed class ProgressFormatException : Exception
     }
 
     /// <summary>
-    /// The field at fault. <c>json</c> means the text is not a JSON object or holds text that cannot be
-    /// read; <c>file</c> means the file is larger than a progress file can be.
+    /// Bad field. <c>json</c> = malformed, <c>file</c> = too large.
     /// </summary>
     public string Field { get; }
 

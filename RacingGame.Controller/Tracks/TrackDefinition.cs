@@ -1,13 +1,9 @@
 namespace RacingGame.Controller.Tracks;
 
 /// <summary>
-/// The validated content of one track file. Only <see cref="Persistence.TrackLoader"/> creates these, so an
-/// instance always satisfies every validation rule. It never changes after loading.
+/// A validated, immutable track. Only created by <see cref="Persistence.TrackLoader"/>.
 /// </summary>
-/// <remarks>
-/// This stands in for the model's Track until the Model project exists. Pixel positions use the
-/// same axes as the grid: x grows to the right and y grows down the screen.
-/// </remarks>
+/// <remarks>Placeholder for the model's Track. Pixel coords: x right, y down.</remarks>
 public sealed class TrackDefinition
 {
     private readonly string[] _grid;
@@ -59,16 +55,13 @@ public sealed class TrackDefinition
     /// <summary>What a wall hit does on this track.</summary>
     public CrashRule CrashRule { get; }
 
-    /// <summary>
-    /// The background image, as a path relative to the track file's folder. Null when the file
-    /// names none or the image was not found, in which case the view draws the grid.
-    /// </summary>
+    /// <summary>Background image path (relative), or null to draw the grid.</summary>
     public string? BackgroundImage { get; }
 
     /// <summary>The cell the car starts in.</summary>
     public GridPosition StartCell { get; }
 
-    /// <summary>The heading the car starts with, in degrees, exactly as written in the file.</summary>
+    /// <summary>Start heading in degrees (as in the file).</summary>
     public double StartHeadingDegrees { get; }
 
     /// <summary>The starting heading in radians.</summary>
@@ -92,7 +85,7 @@ public sealed class TrackDefinition
     /// <summary>The track's height in pixels.</summary>
     public double Height => Rows * CellSize;
 
-    /// <summary>The grid as written in the file, top row first, for a view that draws the grid itself.</summary>
+    /// <summary>Raw grid rows, top first.</summary>
     public IReadOnlyList<string> GridRows { get; }
 
     /// <summary>The cells of the start/finish line, in reading order.</summary>
@@ -114,11 +107,11 @@ public sealed class TrackDefinition
         return _checkpoints[number - 1];
     }
 
-    /// <summary>What the cell is. Anything outside the grid counts as a wall.</summary>
+    /// <summary>Cell type. Out of bounds is a wall.</summary>
     public TrackCell CellAt(int col, int row) =>
         IsInside(col, row) ? TrackSymbols.Classify(_grid[row][col]) : TrackCell.Wall;
 
-    /// <summary>The checkpoint number of the cell, from 1 to 9, or 0 when it is not a checkpoint.</summary>
+    /// <summary>Checkpoint number (1-9), or 0.</summary>
     public int CheckpointAt(int col, int row) =>
         IsInside(col, row) ? TrackSymbols.CheckpointNumber(_grid[row][col]) : 0;
 

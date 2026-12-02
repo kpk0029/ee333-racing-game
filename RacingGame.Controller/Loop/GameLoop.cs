@@ -1,36 +1,25 @@
 namespace RacingGame.Controller.Loop;
 
 /// <summary>
-/// A fixed-timestep loop. Real time arrives in uneven chunks; the simulation always
-/// advances in equal steps of <see cref="StepSeconds"/>.
+/// Fixed-timestep loop. Accumulates real time and runs one step per <see cref="StepSeconds"/>,
+/// carrying the remainder so results are deterministic regardless of timer jitter.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Each call to <see cref="Advance"/> adds the elapsed time to an accumulator and runs one
-/// step for every whole <see cref="StepSeconds"/> it holds. The remainder carries over to
-/// the next call, so timer jitter never changes how far the car moves per step, and the
-/// same inputs always give the same race.
-/// </para>
-/// <para>
-/// One call never adds more than <see cref="MaxElapsedSeconds"/>. Without that cap, a long
-/// stall (a breakpoint, a dragged window) would make the car jump forward when it ends.
-/// </para>
-/// <para>Not thread-safe: call it from one thread, the one the tick source ticks on.</para>
+/// Elapsed time per call is capped at <see cref="MaxElapsedSeconds"/> so a stall (breakpoint,
+/// dragging the window) doesn't make the car jump. Not thread-safe.
 /// </remarks>
 public sealed class GameLoop
 {
-    /// <summary>How many simulation steps make one second.</summary>
+    /// <summary>Steps per second.</summary>
     public const int DefaultStepsPerSecond = 60;
 
-    /// <summary>The length of one step at <see cref="DefaultStepsPerSecond"/>: 1/60 s.</summary>
+    /// <summary>Default step length (1/60 s).</summary>
     public const double DefaultStepSeconds = 1.0 / DefaultStepsPerSecond;
 
-    /// <summary>The most real time a single <see cref="Advance"/> call will account for.</summary>
+    /// <summary>Default cap on elapsed time per <see cref="Advance"/>.</summary>
     public const double DefaultMaxElapsedSeconds = 0.25;
 
-    // Lets a remainder that is one rounding error short of a full step still count,
-    // so that 0.25 s of 1/60 s steps is always exactly 15 steps. Every conversion between
-    // seconds and steps goes through this class, so this is the only such allowance.
+    // Floating point tolerance so e.g. 0.25 s is exactly 15 steps instead of 14.
     private const double Tolerance = 1e-9;
 
     private readonly Action<double> _step;
@@ -64,16 +53,13 @@ public sealed class GameLoop
         MaxElapsedSeconds = maxElapsedSeconds;
     }
 
-    /// <summary>
-    /// Raised once at the end of every <see cref="Advance"/> call that ran at least one step.
-    /// This is the moment to build a snapshot and tell the view to redraw.
-    /// </summary>
+    /// <summary>Raised after an <see cref="Advance"/> that ran at least one step.</summary>
     public event EventHandler? FrameCompleted;
 
     /// <summary>Length of one simulation step, in seconds.</summary>
     public double StepSeconds { get; }
 
-    /// <summary>Cap on the real time one <see cref="Advance"/> call will account for, in seconds.</summary>
+    /// <summary>Max elapsed seconds per <see cref="Advance"/>.</summary>
     public double MaxElapsedSeconds { get; }
 
     /// <summary>Steps run since construction or the last <see cref="Reset"/>.</summary>
@@ -82,25 +68,15 @@ public sealed class GameLoop
     /// <summary>Simulated time since construction or the last <see cref="Reset"/>, in seconds.</summary>
     public double SimulatedSeconds => TotalSteps * StepSeconds;
 
-    /// <summary>
-    /// How many steps it takes to cover a length of time. 3 s is 180 steps; a time that ends
-    /// between two steps is rounded up, so it is never cut short.
-    /// </summary>
+    /// <summary>Steps needed to cover a duration, rounded up (3 s = 180).</summary>
     public long StepsToCover(double seconds) => (long)Math.Ceiling((seconds / StepSeconds) - Tolerance);
 
-    /// <summary>
-    /// How many whole steps fit inside a length of time. 90 s holds 5400 steps; a part of a
-    /// step left over at the end does not count.
-    /// </summary>
+    /// <summary>Whole steps that fit in a duration, rounded down (90 s = 5400).</summary>
     public long WholeStepsWithin(double seconds) => (long)Math.Floor((seconds / StepSeconds) + Tolerance);
 
-    /// <summary>
-    /// Accounts for <paramref name="elapsedSeconds"/> of real time and runs the steps it covers.
-    /// </summary>
-    /// <param name="elapsedSeconds">
-    /// Real time since the previous call. Zero, negative and NaN values are ignored.
-    /// </param>
-    /// <returns>The number of steps that ran.</returns>
+    /// <summary>Adds elapsed real time and runs the steps it covers.</summary>
+    /// <param name="elapsedSeconds">Time since last call. Ignored if &lt;= 0 or NaN.</param>
+    /// <returns>Steps run.</returns>
     public int Advance(double elapsedSeconds)
     {
         if (!(elapsedSeconds > 0.0))
@@ -113,7 +89,7 @@ public sealed class GameLoop
         int steps = 0;
         while (_accumulator + Tolerance >= StepSeconds)
         {
-            // Pay for the step before running it, so a Reset() from inside the step sticks.
+            // Subtract first so a Reset() inside the step isn't undone.
             _accumulator = Math.Max(0.0, _accumulator - StepSeconds);
             TotalSteps++;
             steps++;
@@ -129,19 +105,14 @@ public sealed class GameLoop
         return steps;
     }
 
-    /// <summary>
-    /// Drops any leftover time and zeroes the step count, for example when a level (re)starts.
-    /// </summary>
+    /// <summary>Clears leftover time and the step count.</summary>
     public void Reset()
     {
         _accumulator = 0.0;
         TotalSteps = 0;
     }
 
-    /// <summary>
-    /// Makes this loop advance whenever <paramref name="tickSource"/> ticks.
-    /// Replaces any tick source attached earlier. Does not start the source.
-    /// </summary>
+    /// <summary>Advance on each tick. Replaces any previous source; doesn't start it.</summary>
     public void Attach(ITickSource tickSource)
     {
         ArgumentNullException.ThrowIfNull(tickSource);
@@ -151,7 +122,7 @@ public sealed class GameLoop
         _tickSource.Tick += OnTick;
     }
 
-    /// <summary>Stops listening to the attached tick source, if there is one.</summary>
+    /// <summary>Detaches from the tick source.</summary>
     public void Detach()
     {
         if (_tickSource is null)

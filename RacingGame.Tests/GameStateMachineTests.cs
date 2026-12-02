@@ -4,8 +4,7 @@ namespace RacingGame.Tests;
 
 public class GameStateMachineTests
 {
-    // The whole table, written out a second time on purpose: if a move is added to or
-    // dropped from GameStateMachine without the same change here, a test fails.
+    // Duplicated on purpose so any change to the real table breaks this test.
     private static readonly (GameState From, GameTrigger Trigger, GameState To)[] Allowed =
     {
         (GameState.MainMenu, GameTrigger.ShowControls, GameState.Controls),

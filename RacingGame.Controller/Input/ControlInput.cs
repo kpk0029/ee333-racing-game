@@ -4,10 +4,8 @@ namespace RacingGame.Controller.Input;
 /// One sample of driving input, already normalised.
 /// </summary>
 /// <remarks>
-/// Values are floats, not booleans, so an analog joystick fits later without changing
-/// any game rule. The keyboard is the special case where every value is 0 or 1.
-/// Out-of-range values are clamped and NaN becomes 0, so a bad sample from any
-/// source can never reach the physics.
+/// Floats so an analog joystick can plug in later (keyboard is just 0/1). Values are
+/// clamped and NaN becomes 0.
 /// </remarks>
 public readonly record struct ControlInput
 {

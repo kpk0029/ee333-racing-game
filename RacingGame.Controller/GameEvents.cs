@@ -17,9 +17,8 @@ public sealed class GameStateChangedEventArgs : EventArgs
     public GameState Current { get; }
 
     /// <summary>
-    /// The race exactly as it stood at the change, for example the final time when
-    /// <see cref="Current"/> is <see cref="GameState.Finished"/>.
-    /// Null when no level is loaded (main menu and controls screen).
+    /// Race snapshot at the moment of the change (e.g. final time on Finished).
+    /// Null when no level is loaded.
     /// </summary>
     public RaceSnapshot? Snapshot { get; }
 }
@@ -48,19 +47,19 @@ public sealed class LapCompletedEventArgs : EventArgs
         TotalSeconds = totalSeconds;
     }
 
-    /// <summary>The lap that was just completed, starting at 1.</summary>
+    /// <summary>Lap just completed (1-based).</summary>
     public int LapNumber { get; }
 
     /// <summary>Laps needed to finish the level.</summary>
     public int TotalLaps { get; }
 
-    /// <summary>Time taken for this lap alone.</summary>
+    /// <summary>Time for this lap.</summary>
     public double LapSeconds { get; }
 
-    /// <summary>Race time from the start to the end of this lap.</summary>
+    /// <summary>Total race time at the end of this lap.</summary>
     public double TotalSeconds { get; }
 
-    /// <summary>True when this lap finished the race.</summary>
+    /// <summary>True if this was the final lap.</summary>
     public bool IsFinalLap => LapNumber >= TotalLaps;
 }
 
@@ -81,9 +80,8 @@ public sealed class WallHitEventArgs : EventArgs
     public double Y { get; }
 
     /// <summary>
-    /// True when the level's crash rule ends the attempt: the state is now
-    /// <see cref="GameState.Crashed"/>. False when the car was only stopped at the wall
-    /// and the race carries on.
+    /// True if the crash ended the attempt (state is now Crashed). False if the car just
+    /// stopped and the race continues.
     /// </summary>
     public bool RestartRequired { get; }
 }
@@ -91,10 +89,10 @@ public sealed class WallHitEventArgs : EventArgs
 /// <summary>How serious a reported problem is.</summary>
 public enum ErrorSeverity
 {
-    /// <summary>Something was refused or worked around; the game carries on.</summary>
+    /// <summary>Non-fatal; the game continues.</summary>
     Warning,
 
-    /// <summary>Something the player asked for could not be done.</summary>
+    /// <summary>The requested action failed.</summary>
     Error,
 }
 
@@ -111,9 +109,9 @@ public sealed class ControllerErrorEventArgs : EventArgs
 
     public ErrorSeverity Severity { get; }
 
-    /// <summary>A sentence the view can show to the player as it is.</summary>
+    /// <summary>Display-ready message.</summary>
     public string Message { get; }
 
-    /// <summary>The file the problem came from, when there is one (a track or the progress file).</summary>
+    /// <summary>Related file name, if any.</summary>
     public string? SourceFile { get; }
 }

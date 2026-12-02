@@ -238,8 +238,7 @@ public class GameControllerRaceEventsTests
 
         rig.Controller.ReportWallHit(restartRequired: true);
 
-        // The restart was asked for in the middle of the crash being announced. The view
-        // still hears about the crash first and the restart second.
+        // Restart requested mid-crash-event; crash should still come first.
         Assert.Equal(
             new[] { "WallHit", "State Racing>Crashed", "State Crashed>Countdown", "Frame" },
             rig.Log);
@@ -260,8 +259,7 @@ public class GameControllerRaceEventsTests
 
         rig.Controller.ReportWallHit(restartRequired: true);
 
-        // Each event reaches all of its subscribers before the next one is raised, so a
-        // second listener (a sound player, say) is not told about the restart before the crash.
+        // Every subscriber gets the crash before anyone gets the restart.
         Assert.Equal(new[] { "WallHit", "State Racing>Crashed", "State Crashed>Countdown" }, lateLog);
     }
 

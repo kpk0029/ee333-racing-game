@@ -4,9 +4,8 @@ using RacingGame.Controller.Tracks;
 namespace RacingGame.Controller;
 
 /// <summary>
-/// What the game tracks for one level: its track file and what came of loading it, plus the
-/// player's lock and best time. Only <see cref="LevelProgression"/> changes the lock and the
-/// best time. The model's Level replaces this class later.
+/// Per-level state: track load result, lock and best time. Only <see cref="LevelProgression"/>
+/// changes lock/best time. Placeholder for the model's Level.
 /// </summary>
 internal sealed class LevelSlot
 {
@@ -30,7 +29,7 @@ internal sealed class LevelSlot
     /// <summary>Null when the track file is missing or failed a check.</summary>
     public TrackDefinition? Track { get; }
 
-    /// <summary>Why the track cannot be used, as "file: field: reason". Null when it loaded.</summary>
+    /// <summary>"file: field: reason" if the track failed, else null.</summary>
     public string? Problem { get; }
 
     /// <summary>Loader warnings that have not been raised yet.</summary>
@@ -38,7 +37,7 @@ internal sealed class LevelSlot
 
     public bool IsAvailable => Track is not null;
 
-    // Only a level with a track is ever started, so the zeros are never used.
+    // Never used for levels without a track.
     public int Laps => Track?.Laps ?? 0;
 
     public double TimeLimitSeconds => Track?.TimeLimitSeconds ?? 0.0;

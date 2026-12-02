@@ -108,8 +108,7 @@ public class ProgressFormatTests
         { "{ \"version\": 1, \"highestEarnedLevel\": 2, \"bestTimes\": {}, }", "json", "The file is not valid JSON." },
         { "// mine\n" + Text(), "json", "The file is not valid JSON." },
 
-        // An escape that is half of a character written in two parts. JsonDocument.Parse lets it
-        // through, and only reading the name finds it.
+        // Lone surrogate: Parse accepts it, reading the name throws.
         { "{ \"version\": 1, \"highestEarnedLevel\": 2, \"bestTimes\": {}, \"\\uD800\": 1 }", "json", "The text in the file could not be read." },
         { Text(bestTimes: "{ \"\\uD800\": 40 }"), "json", "The text in the file could not be read." },
         { Text(bestTimes: "{ \"1\\uDC00\": 40 }"), "json", "The text in the file could not be read." },

@@ -4,7 +4,7 @@ using RacingGame.Tests.TestDoubles;
 
 namespace RacingGame.Tests.Tracks;
 
-/// <summary>What a loaded track tells the rest of the controller, using the two-cell-wide test track.</summary>
+/// <summary>TrackDefinition queries, using the 2-wide test track.</summary>
 public class TrackDefinitionTests
 {
     private static TrackDefinition Load(TrackFileBuilder file) =>

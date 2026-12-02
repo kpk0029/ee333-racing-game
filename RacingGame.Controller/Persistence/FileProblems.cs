@@ -3,33 +3,32 @@ using System.Security;
 namespace RacingGame.Controller.Persistence;
 
 /// <summary>
-/// Tells a problem with a file or its folder (missing, locked, no permission, disk full) from
-/// a mistake in the program. The track loader and the progress repository both use it.
+/// Helpers for telling file system errors apart from bugs. Used by the track loader and
+/// progress repository.
 /// </summary>
 internal static class FileProblems
 {
-    /// <summary>The field reported when the file itself is the problem, not what is written in it.</summary>
+    /// <summary>Field name used when the problem is the file itself.</summary>
     public const string FileField = "file";
 
-    /// <summary>True for the exceptions the file system raises when a file cannot be opened, read, written or moved.</summary>
+    /// <summary>True for file system I/O exceptions.</summary>
     public static bool IsFileProblem(Exception ex) =>
         ex is IOException or UnauthorizedAccessException or SecurityException or NotSupportedException;
 
     /// <summary>
-    /// The operating system's own words for what went wrong, with the folder taken out of them.
+    /// OS error message with the folder path stripped out.
     /// </summary>
     /// <remarks>
-    /// Those messages name the full path ("Access to the path '/Users/…/progress.json' is
-    /// denied."), the view may show a message to the player exactly as it is, and the folder is
-    /// usually under the player's own name. The file's own name is enough to act on.
+    /// These messages include the full path (often with the user's name), and the view
+    /// shows them as-is, so only keep the file name.
     /// </remarks>
-    /// <param name="ex">The exception the file system raised.</param>
-    /// <param name="filePath">The full path of the file that was being read or written.</param>
+    /// <param name="ex">File system exception.</param>
+    /// <param name="filePath">Full path of the file.</param>
     public static string Describe(Exception ex, string filePath)
     {
         string message = ex.Message;
 
-        // Either kind of separator, so a Windows path is handled the same way on any system.
+        // Handle both separators so Windows paths work anywhere.
         int cut = filePath.LastIndexOfAny(Separators);
         if (cut <= 0)
         {
@@ -39,14 +38,14 @@ internal static class FileProblems
         string folder = filePath.Substring(0, cut);
         if (folder.Length < 2 || folder[^1] == ':')
         {
-            // The file sits at the top of a drive. There is no folder worth hiding.
+            // File is at the drive root, nothing to strip.
             return message;
         }
 
-        // ".../RacingGame/progress.json" becomes "progress.json", and so does any other file in that folder.
+        // ".../RacingGame/progress.json" -> "progress.json".
         message = message.Replace(filePath.Substring(0, cut + 1), string.Empty, StringComparison.Ordinal);
 
-        // The folder named on its own becomes just its last part: "RacingGame".
+        // Bare folder path -> "RacingGame".
         string folderName = folder.Substring(folder.LastIndexOfAny(Separators) + 1);
         return message.Replace(folder, folderName, StringComparison.Ordinal);
     }

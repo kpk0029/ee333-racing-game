@@ -4,13 +4,11 @@ using RacingGame.Controller.Loop;
 namespace RacingGame.ConsoleHarness;
 
 /// <summary>
-/// The harness's tick source for its real-clock run. It measures real time with a
-/// <see cref="Stopwatch"/> and needs no UI framework, so it works on macOS and Linux.
+/// Stopwatch-based tick source for the harness. No UI dependency, so it runs on Mac/Linux.
 /// </summary>
 /// <remarks>
-/// <see cref="Tick"/> is raised on a background thread, which is why this class lives here
-/// and not in the controller: the controller is single-threaded, and a game must tick it on
-/// the thread that calls it (the UI thread, for the WinForms view).
+/// Ticks on a background thread, so it's harness-only. The real game has to tick on the
+/// UI thread.
 /// </remarks>
 internal sealed class StopwatchTickSource : ITickSource, IDisposable
 {
@@ -85,9 +83,8 @@ internal sealed class StopwatchTickSource : ITickSource, IDisposable
 
         if (Thread.CurrentThread == run.Thread)
         {
-            // Called from inside a Tick handler, so this is the tick thread itself. It cannot
-            // wait for itself, and its loop still has to see the cancellation. It cleans up
-            // its own cancellation source when the loop ends.
+            // Stop() called from a Tick handler (on the tick thread). Can't join ourselves,
+            // so the loop disposes its own cancellation source when it exits.
             run.CleansUpAfterItself = true;
             run.Cancellation.Cancel();
             return;
@@ -117,7 +114,7 @@ internal sealed class StopwatchTickSource : ITickSource, IDisposable
 
                 if (wait > 0.0)
                 {
-                    // Sleeps until the next tick is due, or returns early when Stop() cancels.
+                    // Wait for the next tick or cancellation.
                     token.WaitHandle.WaitOne(TimeSpan.FromSeconds(wait));
                     continue;
                 }
@@ -125,8 +122,8 @@ internal sealed class StopwatchTickSource : ITickSource, IDisposable
                 Tick?.Invoke(this, new TickEventArgs(now - previous));
                 previous = now;
 
-                // Schedule from the plan, not from "now", so small delays do not add up.
-                // If we fell a whole interval behind, start again from now instead of bursting.
+                // Schedule off the planned time so drift doesn't add up. If we're a full
+                // interval behind, resync instead of bursting.
                 next += _intervalSeconds;
                 if (next < now)
                 {
@@ -136,7 +133,7 @@ internal sealed class StopwatchTickSource : ITickSource, IDisposable
         }
         finally
         {
-            // Set only by a Stop() made on this very thread, so it is read on the thread that wrote it.
+            // Only set by Stop() on this thread.
             if (run.CleansUpAfterItself)
             {
                 run.Cancellation.Dispose();
@@ -144,7 +141,7 @@ internal sealed class StopwatchTickSource : ITickSource, IDisposable
         }
     }
 
-    /// <summary>One run of the tick thread, from a Start() to the Stop() that ends it.</summary>
+    /// <summary>One Start()..Stop() run of the tick thread.</summary>
     private sealed class TickRun
     {
         public Thread? Thread { get; set; }
@@ -152,8 +149,7 @@ internal sealed class StopwatchTickSource : ITickSource, IDisposable
         public CancellationTokenSource Cancellation { get; } = new();
 
         /// <summary>
-        /// True when the run was stopped from inside one of its own ticks. Stop() could not wait
-        /// for the thread then, so the thread disposes <see cref="Cancellation"/> itself.
+        /// True if stopped from inside a tick; the thread then disposes <see cref="Cancellation"/> itself.
         /// </summary>
         public bool CleansUpAfterItself { get; set; }
     }

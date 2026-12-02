@@ -1,13 +1,11 @@
 namespace RacingGame.Controller.Input;
 
 /// <summary>
-/// Remembers which bound keys are held and turns that into a <see cref="ControlInput"/>.
+/// Tracks held keys and converts them to a <see cref="ControlInput"/>.
 /// </summary>
 /// <remarks>
-/// Key events only change <em>held</em> state here. The game loop reads that state every
-/// step, which is what makes "the longer you hold W, the faster you go" work and why
-/// operating-system key auto-repeat has no effect.
-/// All members are safe to call from any thread.
+/// Key events only update held state; the loop polls it each step, so OS auto-repeat
+/// doesn't matter. Thread-safe.
 /// </remarks>
 public sealed class KeyboardInputSource : IInputSource
 {
@@ -20,16 +18,15 @@ public sealed class KeyboardInputSource : IInputSource
         Bindings = bindings ?? InputBindings.Wasd;
     }
 
-    /// <summary>The key map this source reads through.</summary>
+    /// <summary>Key bindings in use.</summary>
     public InputBindings Bindings { get; }
 
     /// <summary>
-    /// Records that a key went down.
+    /// Key down.
     /// </summary>
     /// <returns>
-    /// True only for a fresh press of a bound key. Auto-repeat of a key that is already
-    /// held returns false, so callers can use the result to fire one-shot actions such
-    /// as <see cref="InputAction.Pause"/> exactly once per press.
+    /// True only for a new press of a bound key (false on auto-repeat), so one-shot
+    /// actions like <see cref="InputAction.Pause"/> fire once.
     /// </returns>
     public bool KeyDown(InputKey key)
     {
@@ -44,8 +41,8 @@ public sealed class KeyboardInputSource : IInputSource
         }
     }
 
-    /// <summary>Records that a key went up.</summary>
-    /// <returns>True if the key was being held.</returns>
+    /// <summary>Key up.</summary>
+    /// <returns>True if the key was held.</returns>
     public bool KeyUp(InputKey key)
     {
         lock (_gate)
@@ -55,8 +52,7 @@ public sealed class KeyboardInputSource : IInputSource
     }
 
     /// <summary>
-    /// Forgets every held key. The view calls this when its window loses focus,
-    /// because the matching key-up events never arrive in that case.
+    /// Releases all keys. Call on focus loss since key-ups won't arrive.
     /// </summary>
     public void ReleaseAll()
     {
@@ -110,7 +106,7 @@ public sealed class KeyboardInputSource : IInputSource
             }
         }
 
-        // Left and right together cancel out, the same as letting go of both.
+        // Left + right cancel out.
         float steer = (right ? 1f : 0f) - (left ? 1f : 0f);
         return new ControlInput(accelerate ? 1f : 0f, brake ? 1f : 0f, steer);
     }

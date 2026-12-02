@@ -1,8 +1,7 @@
 namespace RacingGame.Controller.Persistence;
 
 /// <summary>
-/// A track file could not be used. Carries the file name, the field at fault and the reason,
-/// so the view can show a message a level designer can act on.
+/// Invalid track file, with the file name, field and reason.
 /// </summary>
 public sealed class TrackValidationException : Exception
 {
@@ -19,9 +18,8 @@ public sealed class TrackValidationException : Exception
     public string FileName { get; }
 
     /// <summary>
-    /// The field at fault, for example <c>cellSize</c>, <c>start.col</c> or <c>grid[3]</c>.
-    /// <c>file</c> means the file itself could not be read and <c>json</c> means it is not valid JSON
-    /// or holds text that cannot be read.
+    /// Bad field, e.g. <c>cellSize</c> or <c>grid[3]</c>. <c>file</c> = couldn't read it,
+    /// <c>json</c> = invalid JSON.
     /// </summary>
     public string Field { get; }
 

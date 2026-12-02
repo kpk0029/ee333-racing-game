@@ -4,7 +4,7 @@ using RacingGame.Tests.TestDoubles;
 
 namespace RacingGame.Tests;
 
-/// <summary>Menus, starting, restarting and leaving: what each call does in each state.</summary>
+/// <summary>Menu/start/restart/quit behavior in each state.</summary>
 public class GameControllerFlowTests
 {
     private static readonly GameTrigger[] PlayerCalls =

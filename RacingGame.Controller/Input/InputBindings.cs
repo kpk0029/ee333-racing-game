@@ -2,8 +2,7 @@ namespace RacingGame.Controller.Input;
 
 /// <summary>
 /// An immutable key-to-action map.
-/// Keeping the map separate from <see cref="KeyboardInputSource"/> is what makes a
-/// second player or key rebinding a data change instead of a code change.
+/// Separate from <see cref="KeyboardInputSource"/> so rebinding is just data.
 /// </summary>
 public sealed class InputBindings
 {
@@ -37,7 +36,7 @@ public sealed class InputBindings
         }
     }
 
-    /// <summary>Default layout: W/S throttle and brake, A/D steer, Esc pause, Enter or Space confirm.</summary>
+    /// <summary>W/S throttle/brake, A/D steer, Esc pause, Enter/Space confirm.</summary>
     public static InputBindings Wasd { get; } = new(
         (InputKey.W, InputAction.Accelerate),
         (InputKey.S, InputAction.Brake),
@@ -47,7 +46,7 @@ public sealed class InputBindings
         (InputKey.Enter, InputAction.Confirm),
         (InputKey.Space, InputAction.Confirm));
 
-    /// <summary>Arrow-key driving layout, for example for a second player. No menu keys.</summary>
+    /// <summary>Arrow keys, driving only (e.g. player 2).</summary>
     public static InputBindings Arrows { get; } = new(
         (InputKey.Up, InputAction.Accelerate),
         (InputKey.Down, InputAction.Brake),

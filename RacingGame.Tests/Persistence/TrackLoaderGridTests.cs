@@ -360,8 +360,7 @@ public class TrackLoaderGridTests
     [Fact]
     public void LineInACornerOfANarrowRoad_IsAccepted()
     {
-        // Checkpoint 1 of the small grid sits in a corner: road to its left and road below it,
-        // which meet nowhere but through the checkpoint itself.
+        // Checkpoint 1 is in a corner; the road on each side only connects through it.
         TrackDefinition track = Parse(new TrackFileBuilder()).Track;
 
         Assert.Equal(new[] { new GridPosition(6, 1) }, track.CheckpointCells(1));
@@ -384,8 +383,7 @@ public class TrackLoaderGridTests
     [Fact]
     public void LineAcrossAWideRoadRightBesideABend_IsAccepted()
     {
-        // The two-cell lines of the wide grid sit next to its corners, where road touches the
-        // line's end only diagonally.
+        // Lines next to corners only touch road diagonally at the ends.
         TrackDefinition track = Parse(TrackFileBuilder.Wide()).Track;
 
         Assert.Equal(2, track.StartLineCells.Count);
@@ -410,8 +408,7 @@ public class TrackLoaderGridTests
     [Fact]
     public void LineInTheOuterCornerOfAWideBend_IsAnError()
     {
-        // Checkpoint 1 is the single cell in the top right corner of a road two cells wide. It
-        // has road on two sides, and that road joins up without going through it.
+        // 1-cell checkpoint in the corner of a 2-wide road; road connects around it.
         string[] rows = (string[])TrackFileBuilder.WideGrid.Clone();
         rows[1] = "#..S....1#";
         rows[3] = "#..####..#";
@@ -427,8 +424,7 @@ public class TrackLoaderGridTests
     [Fact]
     public void LineAcrossTheRoadWhereItTurnsStraightAfter_IsAccepted()
     {
-        // The road below the end of checkpoint 1 belongs to the same side as the road on its
-        // right: the bend starts there. The line still parts what is before it from what is after.
+        // Road below the end is the same side as the right (start of the bend), still valid.
         TrackDefinition track = Parse(new TrackFileBuilder()
             .Grid(
                 "##########",

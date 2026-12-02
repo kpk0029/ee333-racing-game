@@ -5,34 +5,30 @@ using RacingGame.Controller.Tracks;
 namespace RacingGame.Controller.Persistence;
 
 /// <summary>
-/// Reads a track file and checks it before the game uses it. Every problem is reported as a
-/// <see cref="TrackValidationException"/> naming the file, the field and the reason. The first
-/// problem found is the one reported.
+/// Loads and validates a track file. Throws a <see cref="TrackValidationException"/> for the
+/// first problem found (file, field, reason).
 /// </summary>
 /// <remarks>
 /// The checks, in order:
 /// <list type="number">
-/// <item>The file exists, is not oversized, can be read and is valid JSON.</item>
-/// <item>The required fields are present and sensible: cell size above 0, at least 1 lap, time limit above 0.</item>
-/// <item>The grid is rectangular and uses only the legal characters.</item>
-/// <item>There is one straight start/finish line, and the start cell is inside the grid and not a wall.</item>
-/// <item>Checkpoints are numbered 1 to n with no gaps, and each is one straight line.</item>
-/// <item>The start/finish line and every checkpoint can be reached from the start cell.</item>
-/// <item>The start/finish line and every checkpoint reach across the road, so none can be driven around.</item>
-/// <item>No tunneling: the distance the car covers in one step at top speed is less than one cell.</item>
-/// <item>A background image that is not found is a warning, not an error.</item>
+/// <item>File exists, isn't too big, is valid JSON.</item>
+/// <item>Required fields present: cell size &gt; 0, laps &gt;= 1, time limit &gt; 0.</item>
+/// <item>Grid is rectangular with legal characters only.</item>
+/// <item>One straight start/finish line; start cell in bounds and not a wall.</item>
+/// <item>Checkpoints numbered 1..n, each a straight line.</item>
+/// <item>Finish line and checkpoints reachable from the start.</item>
+/// <item>Finish line and checkpoints span the road (can't drive around them).</item>
+/// <item>No tunneling: max distance per step &lt; one cell.</item>
+/// <item>Missing background image is only a warning.</item>
 /// </list>
-/// A loader holds no state between calls.
+/// Stateless.
 /// </remarks>
 public sealed class TrackLoader
 {
-    /// <summary>The <see cref="TrackValidationException.Field"/> used when the file itself is the problem.</summary>
+    /// <summary>Field name used when the problem is the file itself.</summary>
     public const string FileField = FileProblems.FileField;
 
-    /// <summary>
-    /// The <see cref="TrackValidationException.Field"/> used when the text is not a JSON object,
-    /// or holds text that cannot be read.
-    /// </summary>
+    /// <summary>Field name used when the JSON is malformed.</summary>
     public const string JsonField = JsonText.JsonField;
 
     private const string NameField = "name";
@@ -54,10 +50,10 @@ public sealed class TrackLoader
 
     private static readonly string[] StartFields = { StartColField, StartRowField, StartHeadingField };
 
-    // Not allowed in a background image path on any system, so the rule does not depend on where the game runs.
+    // Invalid on any OS, so paths behave the same on Mac and Windows.
     private const string ForbiddenPathCharacters = "<>:\"|?*";
 
-    // Track files are written by hand, so comments and a trailing comma are allowed.
+    // Hand-written files, so allow comments and trailing commas.
     private static readonly JsonDocumentOptions JsonOptions = new()
     {
         CommentHandling = JsonCommentHandling.Skip,
@@ -67,8 +63,8 @@ public sealed class TrackLoader
     private readonly TrackLoaderOptions _options;
 
     /// <summary>Creates a loader.</summary>
-    /// <param name="options">Top speed, step length and file size limit. Null uses the defaults.</param>
-    /// <exception cref="ArgumentOutOfRangeException">An option is zero, negative or not a finite number.</exception>
+    /// <param name="options">Top speed, step length, max file size. Null for defaults.</param>
+    /// <exception cref="ArgumentOutOfRangeException">An option isn't positive and finite.</exception>
     public TrackLoader(TrackLoaderOptions? options = null)
     {
         _options = options ?? new TrackLoaderOptions();
@@ -93,7 +89,7 @@ public sealed class TrackLoader
     }
 
     /// <summary>Reads and validates a track file.</summary>
-    /// <param name="path">The file to read. A background image is looked for relative to its folder.</param>
+    /// <param name="path">Track file. Background image is resolved relative to it.</param>
     /// <exception cref="ArgumentException"><paramref name="path"/> is null or blank.</exception>
     /// <exception cref="TrackValidationException">The file is missing, unreadable or fails a rule.</exception>
     public TrackLoadResult Load(string path)
@@ -138,11 +134,9 @@ public sealed class TrackLoader
     }
 
     /// <summary>Validates track JSON that is already in memory.</summary>
-    /// <param name="json">The text of a track file.</param>
-    /// <param name="fileName">The name to report in errors.</param>
-    /// <param name="baseDirectory">
-    /// The folder a background image is looked for in. Null skips that check and keeps the name as written.
-    /// </param>
+    /// <param name="json">Track file contents.</param>
+    /// <param name="fileName">Name used in error messages.</param>
+    /// <param name="baseDirectory">Folder for the background image, or null to skip that check.</param>
     /// <exception cref="TrackValidationException">The text fails a rule.</exception>
     public TrackLoadResult Parse(string json, string fileName, string? baseDirectory = null)
     {
@@ -167,7 +161,7 @@ public sealed class TrackLoader
             }
             catch (InvalidOperationException ex)
             {
-                // The text parsed as JSON but a name or a value in it could not be read.
+                // Valid JSON but a value couldn't be read.
                 throw new TrackValidationException(fileName, JsonField, JsonText.UnreadableText(ex), ex);
             }
         }
@@ -184,7 +178,7 @@ public sealed class TrackLoader
         var warnings = new List<string>();
         Dictionary<string, JsonElement> fields = TrackFields.ReadFields(root, fileName, prefix: string.Empty, RootFields, warnings);
 
-        // Check 2: required fields. (Check 1, reading the file and the JSON, is done by Load and Parse.)
+        // Check 2: required fields (check 1 is in Load/Parse).
         string name = TrackFields.RequireText(fields, fileName, NameField);
         double cellSize = TrackFields.RequirePositive(fields, fileName, CellSizeField, CellSizeField);
         int laps = TrackFields.RequireWhole(fields, fileName, LapsField, LapsField, minimum: 1);
@@ -216,7 +210,7 @@ public sealed class TrackLoader
         CheckLinesCrossTheRoad(grid, startLine, checkpoints, fileName);
         CheckNoTunneling(cellSize, fileName);
 
-        // A background image that is not there is only a warning: the view draws the grid instead.
+        // Missing image is just a warning; the view falls back to drawing the grid.
         if (background is not null && baseDirectory is not null
             && !File.Exists(Path.Combine(baseDirectory, ToPlatformPath(background))))
         {
@@ -239,7 +233,7 @@ public sealed class TrackLoader
         return new TrackLoadResult(track, warnings.AsReadOnly());
     }
 
-    /// <summary>Check 3: every row is the same length and every character is legal.</summary>
+    /// <summary>Check 3: rows are equal length and characters are legal.</summary>
     private static void CheckGridShape(string[] grid, string fileName)
     {
         int columns = grid[0].Length;
@@ -268,7 +262,7 @@ public sealed class TrackLoader
         }
     }
 
-    /// <summary>Check 4, first half: there is a start/finish line and it is one straight line.</summary>
+    /// <summary>Check 4a: start/finish line exists and is straight.</summary>
     private static List<GridPosition> FindStartLine(string[] grid, string fileName)
     {
         List<GridPosition> startLine = CellsMarked(grid, TrackSymbols.StartLine);
@@ -290,7 +284,7 @@ public sealed class TrackLoader
         return startLine;
     }
 
-    /// <summary>Check 4, second half: the start cell is inside the grid and is not a wall.</summary>
+    /// <summary>Check 4b: start cell is in bounds and not a wall.</summary>
     private static void CheckStartCell(string[] grid, GridPosition startCell, string fileName)
     {
         int rows = grid.Length;
@@ -318,8 +312,8 @@ public sealed class TrackLoader
         }
     }
 
-    /// <summary>Check 5: checkpoints are numbered 1 to n with no gaps and each is one straight line.</summary>
-    /// <returns>The cells of each checkpoint; index 0 is checkpoint 1.</returns>
+    /// <summary>Check 5: checkpoints are 1..n with no gaps, each straight.</summary>
+    /// <returns>Cells per checkpoint (index 0 = checkpoint 1).</returns>
     private static IReadOnlyList<GridPosition>[] FindCheckpoints(string[] grid, string fileName)
     {
         var found = new List<IReadOnlyList<GridPosition>>();
@@ -366,7 +360,7 @@ public sealed class TrackLoader
         return found.GetRange(0, highest).ToArray();
     }
 
-    /// <summary>Check 6: the start/finish line and every checkpoint can be driven to from the start cell.</summary>
+    /// <summary>Check 6: finish line and checkpoints are reachable from the start.</summary>
     private static void CheckReachable(
         string[] grid,
         GridPosition startCell,
@@ -401,10 +395,7 @@ public sealed class TrackLoader
         }
     }
 
-    /// <summary>
-    /// Check 7: the start/finish line and every checkpoint reach across the road, so the car
-    /// cannot get past one without touching it.
-    /// </summary>
+    /// <summary>Check 7: finish line and checkpoints span the road.</summary>
     private static void CheckLinesCrossTheRoad(
         string[] grid, List<GridPosition> startLine, IReadOnlyList<GridPosition>[] checkpoints, string fileName)
     {
@@ -416,33 +407,22 @@ public sealed class TrackLoader
     }
 
     /// <summary>
-    /// Looks at the ring of cells around one line. Road that arrives at the line on one side
-    /// must not join, within that ring, road that arrives on the opposite side.
+    /// Walks the ring of cells around a line. If one run of road touches opposite sides of
+    /// the line, the car can drive around it.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// A line is straight, so the cells around it form a closed loop, and each unbroken run of
-    /// road along that loop is one way of arriving at the line. A line that crosses the road
-    /// has a run on each side. A line that stops short of the wall has one run that goes round
-    /// its end and touches it on two opposite sides. A line tucked into the corner of a wider
-    /// road has one run that touches it on two sides and nothing else. A line at a dead end is
-    /// touched on one side only, and that is allowed.
-    /// </para>
-    /// <para>
-    /// Only the cells next to the line are looked at. A line that ends against a lone block of
-    /// wall, with road going round the far side of that block, is not caught.
-    /// </para>
+    /// Corner-of-a-wide-road and dead-end cases are allowed. Limitation: only checks adjacent
+    /// cells, so a gap behind an isolated wall block isn't caught.
     /// </remarks>
     private static void CheckCrossesTheRoad(
         string[] grid, IReadOnlyList<GridPosition> line, string name, string fileName)
     {
-        // The cells come in reading order, so these are the two ends.
+        // Cells are in reading order, so first/last are the ends.
         GridPosition first = line[0];
         GridPosition last = line[line.Count - 1];
 
-        // The ring, clockwise from its top-left corner. Side 0 is above the line, 1 to its
-        // right, 2 below and 3 to its left, so the opposite of side s is (s + 2) % 4. A corner
-        // of the ring touches the line only diagonally and belongs to no side.
+        // Ring goes clockwise from top-left. Sides: 0=top, 1=right, 2=bottom, 3=left,
+        // opposite = (s + 2) % 4. Corners are diagonal and have no side.
         const int Corner = -1;
         var ring = new List<(GridPosition Cell, int Side)>();
         for (int col = first.Col - 1; col <= last.Col + 1; col++)
@@ -465,11 +445,11 @@ public sealed class TrackLoader
             ring.Add((new GridPosition(first.Col - 1, row), 3));
         }
 
-        // Start the walk just after a wall, so no run of road is split by the end of the list.
+        // Start after a wall so a run doesn't wrap around the list end.
         int firstWall = ring.FindIndex(entry => !IsRoad(grid, entry.Cell));
         int start = firstWall < 0 ? 0 : firstWall + 1;
 
-        // For each run of road along the ring, the cells of it that touch the line.
+        // Sides touched by each run of road.
         var runs = new List<List<(GridPosition Cell, int Side)>>();
         List<(GridPosition Cell, int Side)>? run = null;
         for (int step = 0; step < ring.Count; step++)
@@ -497,7 +477,7 @@ public sealed class TrackLoader
 
         foreach (List<(GridPosition Cell, int Side)> touching in runs)
         {
-            // The same road on two opposite sides: it goes round the end of the line.
+            // Same run on opposite sides = road goes around the line.
             foreach ((GridPosition cell, int side) in touching)
             {
                 int across = touching.FindIndex(other => other.Side == (side + 2) % 4);
@@ -510,8 +490,7 @@ public sealed class TrackLoader
 
         if (runs.Count == 1)
         {
-            // One road that touches the line on two neighbouring sides, and no road anywhere
-            // else: the line sits in the corner of a wider road and need not be touched at all.
+            // Only one run touching two adjacent sides: line is in a corner, that's fine.
             (GridPosition cell, int side) = runs[0][0];
             int aroundTheCorner = runs[0].FindIndex(other => other.Side != side);
             if (aroundTheCorner >= 0)
@@ -529,13 +508,13 @@ public sealed class TrackLoader
             $"{name} can be driven around: the road at {oneSide} and the road at {otherSide} join up without crossing it. "
             + "A line must reach across the road from wall to wall.");
 
-    /// <summary>True for any cell inside the grid that is not a wall. Another line's cell is road too.</summary>
+    /// <summary>In bounds and not a wall (line cells count as road).</summary>
     private static bool IsRoad(string[] grid, GridPosition cell) =>
         cell.Row >= 0 && cell.Row < grid.Length
         && cell.Col >= 0 && cell.Col < grid[cell.Row].Length
         && grid[cell.Row][cell.Col] != TrackSymbols.Wall;
 
-    /// <summary>Check 8: at top speed the car moves less than one cell per step, so it cannot skip over a wall.</summary>
+    /// <summary>Check 8: car moves less than one cell per step at top speed.</summary>
     private void CheckNoTunneling(double cellSize, string fileName)
     {
         double stepDistance = _options.MaxCarSpeed * _options.StepSeconds;
@@ -639,7 +618,7 @@ public sealed class TrackLoader
         return rows.ToArray();
     }
 
-    /// <summary>Every cell holding the character, in reading order: top row first, left to right.</summary>
+    /// <summary>All cells with this character, in reading order.</summary>
     private static List<GridPosition> CellsMarked(string[] grid, char symbol)
     {
         var cells = new List<GridPosition>();
@@ -657,7 +636,7 @@ public sealed class TrackLoader
         return cells;
     }
 
-    /// <summary>True when the cells, given in reading order, are side by side in one row or one column.</summary>
+    /// <summary>True if the cells form one contiguous row or column.</summary>
     private static bool IsStraightUnbrokenLine(IReadOnlyList<GridPosition> cells) => FirstCellOffLineIndex(cells) < 0;
 
     private static GridPosition FirstCellOffLine(IReadOnlyList<GridPosition> cells) =>
@@ -686,7 +665,7 @@ public sealed class TrackLoader
         return -1;
     }
 
-    /// <summary>Marks every cell that can be driven to from the start cell, moving up, down, left or right.</summary>
+    /// <summary>Flood fill (4-way) from the start cell.</summary>
     private static bool[,] FloodFromStart(string[] grid, GridPosition start)
     {
         int rows = grid.Length;
@@ -721,8 +700,8 @@ public sealed class TrackLoader
     }
 
     /// <summary>
-    /// True for "track1.png" or "images/track1.png"; false for rooted paths, drive letters and "..".
-    /// The rule is the same on every operating system, so a track file that loads on a Mac loads on Windows.
+    /// Allows relative paths like "images/track1.png". Rejects rooted paths, drive letters
+    /// and "..". Same rule on every OS.
     /// </summary>
     private static bool IsPlainRelativePath(string path)
     {
@@ -745,7 +724,7 @@ public sealed class TrackLoader
         return true;
     }
 
-    /// <summary>The full path, which is what the operating system's messages name, or the path as given if that fails.</summary>
+    /// <summary>Full path if it resolves, otherwise the original.</summary>
     private static string FullPathOf(string path)
     {
         try

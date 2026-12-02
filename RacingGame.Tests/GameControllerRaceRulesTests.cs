@@ -4,9 +4,8 @@ using RacingGame.Tests.TestDoubles;
 namespace RacingGame.Tests;
 
 /// <summary>
-/// What the race rules report from inside a step. The rules arrive in milestone 5; until then
-/// <see cref="GameController.RaceRulesStandIn"/> lets a test report a lap or a wall hit at the
-/// point in the step where the rules will run.
+/// Lap/wall reports from inside a step, using <see cref="GameController.RaceRulesStandIn"/>
+/// until M5.
 /// </summary>
 public class GameControllerRaceRulesTests
 {
@@ -99,8 +98,7 @@ public class GameControllerRaceRulesTests
 
         rig.Ticks.Fire(0.25);
 
-        // The handler ran once the tick had finished, not in the middle of the step. So the
-        // view gets the frame for the crash before it hears anything about the restart.
+        // Handler runs after the tick, so the crash frame arrives before the restart.
         Assert.Equal(
             new[] { "WallHit", "State Racing>Crashed", "Frame", "State Crashed>Countdown", "Frame" },
             rig.Log);
@@ -164,8 +162,7 @@ public class GameControllerRaceRulesTests
 
         rig.RunSteps(1); // one step past the limit
 
-        // A step past the limit is not raced at all, so no lap can be completed on it and
-        // no best time can ever be above the limit.
+        // Steps past the limit aren't raced, so no lap can finish there.
         Assert.Equal(GameState.Failed, rig.Controller.State);
         Assert.Equal(0, calls);
         Assert.Equal(new[] { "State Racing>Failed", "Frame" }, rig.Log);
