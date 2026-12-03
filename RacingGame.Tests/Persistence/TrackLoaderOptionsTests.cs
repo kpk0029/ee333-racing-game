@@ -10,8 +10,10 @@ public class TrackLoaderOptionsTests
     private static readonly TrackLoaderOptions ThirtyTwoPerStep =
         new TrackLoaderOptions { MaxCarSpeed = 512.0, StepSeconds = 0.0625 };
 
-    private static string TrackWithCellSize(string cellSize) =>
-        new TrackFileBuilder().Set("cellSize", cellSize).Build();
+    private static string TrackWithCellSize(string cellSize)
+    {
+        return new TrackFileBuilder().Set("cellSize", cellSize).Build();
+    }
 
     [Fact]
     public void Defaults_AreThePlaceholderSpeedSixtyStepsASecondAndOneMebibyte()

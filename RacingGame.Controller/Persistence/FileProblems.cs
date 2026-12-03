@@ -12,8 +12,13 @@ internal static class FileProblems
     public const string FileField = "file";
 
     /// <summary>True for file system I/O exceptions.</summary>
-    public static bool IsFileProblem(Exception ex) =>
-        ex is IOException or UnauthorizedAccessException or SecurityException or NotSupportedException;
+    public static bool IsFileProblem(Exception ex)
+    {
+        return ex is IOException
+            || ex is UnauthorizedAccessException
+            || ex is SecurityException
+            || ex is NotSupportedException;
+    }
 
     /// <summary>
     /// OS error message with the folder path stripped out.
@@ -36,7 +41,7 @@ internal static class FileProblems
         }
 
         string folder = filePath.Substring(0, cut);
-        if (folder.Length < 2 || folder[^1] == ':')
+        if (folder.Length < 2 || folder[folder.Length - 1] == ':')
         {
             // File is at the drive root, nothing to strip.
             return message;

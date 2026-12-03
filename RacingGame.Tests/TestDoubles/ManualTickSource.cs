@@ -11,16 +11,26 @@ public sealed class ManualTickSource : ITickSource
 
     public bool IsRunning { get; private set; }
 
-    public void Start() => IsRunning = true;
+    public void Start()
+    {
+        IsRunning = true;
+    }
 
-    public void Stop() => IsRunning = false;
+    public void Stop()
+    {
+        IsRunning = false;
+    }
 
     /// <summary>Raises one tick, as long as the source has been started.</summary>
     public void Fire(double elapsedSeconds)
     {
         if (IsRunning)
         {
-            Tick?.Invoke(this, new TickEventArgs(elapsedSeconds));
+            EventHandler<TickEventArgs>? handler = Tick;
+            if (handler is not null)
+            {
+                handler(this, new TickEventArgs(elapsedSeconds));
+            }
         }
     }
 }

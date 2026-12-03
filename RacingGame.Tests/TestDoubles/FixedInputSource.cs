@@ -12,5 +12,8 @@ public sealed class FixedInputSource : IInputSource
 
     public ControlInput Value { get; set; }
 
-    public ControlInput Poll() => Value;
+    public ControlInput Poll()
+    {
+        return Value;
+    }
 }

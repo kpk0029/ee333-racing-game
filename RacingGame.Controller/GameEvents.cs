@@ -60,7 +60,10 @@ public sealed class LapCompletedEventArgs : EventArgs
     public double TotalSeconds { get; }
 
     /// <summary>True if this was the final lap.</summary>
-    public bool IsFinalLap => LapNumber >= TotalLaps;
+    public bool IsFinalLap
+    {
+        get { return LapNumber >= TotalLaps; }
+    }
 }
 
 /// <summary>Data for <see cref="IGameController.WallHit"/>.</summary>

@@ -23,18 +23,32 @@ public sealed class ProgressRepositoryLoadTests : IDisposable
         }
         """;
 
-    private readonly TempFolder _folder = new();
+    private readonly TempFolder _folder = new TempFolder();
 
-    private string ProgressPath => _folder.PathTo("progress.json");
+    private string ProgressPath
+    {
+        get { return _folder.PathTo("progress.json"); }
+    }
 
-    private string BackupPath => _folder.PathTo("progress.json.bak");
+    private string BackupPath
+    {
+        get { return _folder.PathTo("progress.json.bak"); }
+    }
 
-    public void Dispose() => _folder.Dispose();
+    public void Dispose()
+    {
+        _folder.Dispose();
+    }
 
-    private ProgressRepository Repository() => new(ProgressPath, Levels);
+    private ProgressRepository Repository()
+    {
+        return new ProgressRepository(ProgressPath, Levels);
+    }
 
-    private string[] FilesInTheFolder() =>
-        Directory.EnumerateFileSystemEntries(_folder.FullPath).Select(path => Path.GetFileName(path)).Order().ToArray();
+    private string[] FilesInTheFolder()
+    {
+        return Directory.EnumerateFileSystemEntries(_folder.FullPath).Select(path => Path.GetFileName(path)).Order().ToArray();
+    }
 
     // ----- no file
 

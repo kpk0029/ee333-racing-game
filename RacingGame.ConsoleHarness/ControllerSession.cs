@@ -33,7 +33,12 @@ internal static class ControllerSession
         controller.StateChanged += (_, e) =>
         {
             visited.Add(e.Current);
-            string raceClock = e.Snapshot is null ? string.Empty : $"  (race clock {e.Snapshot.ElapsedSeconds:0.000} s)";
+            string raceClock = string.Empty;
+            if (e.Snapshot is not null)
+            {
+                raceClock = $"  (race clock {e.Snapshot.ElapsedSeconds:0.000} s)";
+            }
+
             Console.WriteLine($"      -> {e.Previous} to {e.Current}{raceClock}");
         };
         controller.FrameReady += (_, e) => latest = e.Snapshot;
@@ -65,7 +70,12 @@ internal static class ControllerSession
 
         Say("10.0 s go by");
         clock.Advance(10.0);
-        double clockWhilePaused = latest?.ElapsedSeconds ?? double.NaN;
+        double clockWhilePaused = double.NaN;
+        if (latest is not null)
+        {
+            clockWhilePaused = latest.ElapsedSeconds;
+        }
+
         Console.WriteLine($"      tick source running: {clock.IsRunning}, race clock still {clockWhilePaused:0.000} s");
 
         Say("Esc");
@@ -112,7 +122,10 @@ internal static class ControllerSession
         return false;
     }
 
-    private static void Say(string step) => Console.WriteLine($"  {step}");
+    private static void Say(string step)
+    {
+        Console.WriteLine($"  {step}");
+    }
 
     private static void PressEscape(IGameController controller)
     {

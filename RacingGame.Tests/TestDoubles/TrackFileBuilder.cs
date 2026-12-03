@@ -50,7 +50,10 @@ internal sealed class TrackFileBuilder
     }
 
     /// <summary>The valid two-cell-wide track, starting at (4,1).</summary>
-    public static TrackFileBuilder Wide() => new TrackFileBuilder().Grid(WideGrid).Start(4, 1, 0);
+    public static TrackFileBuilder Wide()
+    {
+        return new TrackFileBuilder().Grid(WideGrid).Start(4, 1, 0);
+    }
 
     /// <summary>Sets a field to a value written as raw JSON, for example <c>"32"</c> or <c>"\"text\""</c>.</summary>
     public TrackFileBuilder Set(string field, string rawJson)
@@ -89,7 +92,10 @@ internal sealed class TrackFileBuilder
         return this;
     }
 
-    public TrackFileBuilder Text(string field, string value) => Set(field, JsonSerializer.Serialize(value));
+    public TrackFileBuilder Text(string field, string value)
+    {
+        return Set(field, JsonSerializer.Serialize(value));
+    }
 
     public TrackFileBuilder Start(int col, int row, double headingDegrees)
     {
@@ -102,7 +108,16 @@ internal sealed class TrackFileBuilder
         var text = new StringBuilder("[");
         for (int index = 0; index < rows.Length; index++)
         {
-            text.Append(index == 0 ? "\n    " : ",\n    ").Append(JsonSerializer.Serialize(rows[index]));
+            if (index == 0)
+            {
+                text.Append("\n    ");
+            }
+            else
+            {
+                text.Append(",\n    ");
+            }
+
+            text.Append(JsonSerializer.Serialize(rows[index]));
         }
 
         return Set("grid", text.Append("\n  ]").ToString());
@@ -121,8 +136,16 @@ internal sealed class TrackFileBuilder
         var text = new StringBuilder("{");
         for (int index = 0; index < _fields.Count; index++)
         {
-            text.Append(index == 0 ? "\n  " : ",\n  ")
-                .Append(JsonSerializer.Serialize(_fields[index].Key))
+            if (index == 0)
+            {
+                text.Append("\n  ");
+            }
+            else
+            {
+                text.Append(",\n  ");
+            }
+
+            text.Append(JsonSerializer.Serialize(_fields[index].Key))
                 .Append(": ")
                 .Append(_fields[index].Value);
         }

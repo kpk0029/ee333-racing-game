@@ -26,14 +26,32 @@ public readonly record struct ControlInput
     public float Steer { get; }
 
     /// <summary>Nothing pressed.</summary>
-    public static ControlInput None => default;
+    public static ControlInput None
+    {
+        get { return default; }
+    }
 
     /// <summary>True when throttle, brake and steer are all zero.</summary>
-    public bool IsNeutral => Throttle == 0f && Brake == 0f && Steer == 0f;
+    public bool IsNeutral
+    {
+        get { return Throttle == 0f && Brake == 0f && Steer == 0f; }
+    }
 
     /// <summary>Returns a copy with a different steer value (clamped like the constructor).</summary>
-    public ControlInput WithSteer(float steer) => new(Throttle, Brake, steer);
+    public ControlInput WithSteer(float steer)
+    {
+        return new ControlInput(Throttle, Brake, steer);
+    }
 
-    private static float Clamp(float value, float min, float max) =>
-        float.IsNaN(value) ? 0f : Math.Clamp(value, min, max);
+    private static float Clamp(float value, float min, float max)
+    {
+        if (float.IsNaN(value))
+        {
+            return 0f;
+        }
+        else
+        {
+            return Math.Clamp(value, min, max);
+        }
+    }
 }

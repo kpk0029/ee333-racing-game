@@ -9,13 +9,20 @@ namespace RacingGame.Controller.Input;
 /// </remarks>
 public sealed class KeyboardInputSource : IInputSource
 {
-    private readonly object _gate = new();
-    private readonly HashSet<InputKey> _heldKeys = new();
+    private readonly object _gate = new object();
+    private readonly HashSet<InputKey> _heldKeys = new HashSet<InputKey>();
 
     /// <param name="bindings">Key map to use. Defaults to <see cref="InputBindings.Wasd"/>.</param>
     public KeyboardInputSource(InputBindings? bindings = null)
     {
-        Bindings = bindings ?? InputBindings.Wasd;
+        if (bindings is null)
+        {
+            Bindings = InputBindings.Wasd;
+        }
+        else
+        {
+            Bindings = bindings;
+        }
     }
 
     /// <summary>Key bindings in use.</summary>
@@ -107,7 +114,20 @@ public sealed class KeyboardInputSource : IInputSource
         }
 
         // Left + right cancel out.
-        float steer = (right ? 1f : 0f) - (left ? 1f : 0f);
-        return new ControlInput(accelerate ? 1f : 0f, brake ? 1f : 0f, steer);
+        float steer = AmountFor(right) - AmountFor(left);
+        return new ControlInput(AmountFor(accelerate), AmountFor(brake), steer);
+    }
+
+    /// <summary>1 while the key is held, otherwise 0.</summary>
+    private static float AmountFor(bool held)
+    {
+        if (held)
+        {
+            return 1f;
+        }
+        else
+        {
+            return 0f;
+        }
     }
 }

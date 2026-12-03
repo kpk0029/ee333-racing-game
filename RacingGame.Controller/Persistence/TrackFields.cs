@@ -37,9 +37,16 @@ internal static class TrackFields
             return value;
         }
 
-        string reason = value.ValueKind == JsonValueKind.Null
-            ? "The required field is null."
-            : "The required field is missing.";
+        string reason;
+        if (value.ValueKind == JsonValueKind.Null)
+        {
+            reason = "The required field is null.";
+        }
+        else
+        {
+            reason = "The required field is missing.";
+        }
+
         foreach (string present in fields.Keys)
         {
             if (!string.Equals(present, key, StringComparison.Ordinal)
@@ -61,7 +68,7 @@ internal static class TrackFields
             throw new TrackValidationException(fileName, key, $"Must be text in quotes, but it is {JsonText.Describe(value)}.");
         }
 
-        string text = value.GetString() ?? string.Empty;
+        string? text = value.GetString();
         if (string.IsNullOrWhiteSpace(text))
         {
             throw new TrackValidationException(fileName, key, "Must not be empty.");

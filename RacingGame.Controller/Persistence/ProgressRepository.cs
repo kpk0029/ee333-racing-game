@@ -78,9 +78,15 @@ public sealed class ProgressRepository
     public string FileName { get; }
 
     /// <summary>Backup path for a bad file (only the latest is kept).</summary>
-    public string BackupPath => FilePath + BackupSuffix;
+    public string BackupPath
+    {
+        get { return FilePath + BackupSuffix; }
+    }
 
-    private string TempPath => FilePath + TempSuffix;
+    private string TempPath
+    {
+        get { return FilePath + TempSuffix; }
+    }
 
     /// <summary>
     /// Loads progress. Doesn't throw for file problems: missing = new player, invalid = set
@@ -108,11 +114,16 @@ public sealed class ProgressRepository
         catch (ProgressFormatException ex)
         {
             // Invalid contents; file is closed now so it can be moved.
-            bool setAside = TrySetAside();
+            string? backupFileName = null;
+            if (TrySetAside())
+            {
+                backupFileName = Path.GetFileName(BackupPath);
+            }
+
             return new ProgressLoadResult(SavedProgress.Fresh, ProgressLoadOutcome.Reset)
             {
                 Problem = $"{FileName}: {ex.Field}: {ex.Reason}",
-                BackupFileName = setAside ? Path.GetFileName(BackupPath) : null,
+                BackupFileName = backupFileName,
             };
         }
         catch (Exception ex) when (FileProblems.IsFileProblem(ex))
@@ -187,7 +198,7 @@ public sealed class ProgressRepository
             using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
             return reader.ReadToEnd();
         }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
         {
             return null;
         }

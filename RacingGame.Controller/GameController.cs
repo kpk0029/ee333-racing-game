@@ -18,7 +18,7 @@ public sealed class GameController : IGameController
     /// <summary>Number of levels. Level n loads from <c>level{n}.json</c>.</summary>
     public const int LevelCount = 5;
 
-    private readonly GameStateMachine _machine = new();
+    private readonly GameStateMachine _machine = new GameStateMachine();
     private readonly ITickSource _tickSource;
     private readonly GameLoop _loop;
     private readonly KeyboardInputSource _keyboard;
@@ -29,7 +29,7 @@ public sealed class GameController : IGameController
     // Events are queued during a change and raised in order once state is consistent.
     // Handlers can call back in (e.g. RestartLevel from WallHit); those events go to the
     // back of the queue so ordering is preserved.
-    private readonly Queue<Action> _pendingEvents = new();
+    private readonly Queue<Action> _pendingEvents = new Queue<Action>();
     private bool _deliveringEvents;
 
     // True while a tick's steps are running. Stepping and event delivery never overlap.
@@ -50,7 +50,10 @@ public sealed class GameController : IGameController
     public GameController(ITickSource tickSource, GameControllerOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(tickSource);
-        options ??= new GameControllerOptions();
+        if (options is null)
+        {
+            options = new GameControllerOptions();
+        }
 
         double countdown = options.CountdownSeconds;
         if (!(countdown >= 0.0) || double.IsInfinity(countdown))
@@ -101,10 +104,16 @@ public sealed class GameController : IGameController
     public event EventHandler<ControllerErrorEventArgs>? ErrorOccurred;
 
     /// <inheritdoc />
-    public GameState State => _machine.State;
+    public GameState State
+    {
+        get { return _machine.State; }
+    }
 
     /// <inheritdoc />
-    public IReadOnlyList<LevelInfo> Levels => _progression.Levels;
+    public IReadOnlyList<LevelInfo> Levels
+    {
+        get { return _progression.Levels; }
+    }
 
     /// <summary>
     /// Test hook for race rules until M5. Called once per race step, after the clock
@@ -113,7 +122,18 @@ public sealed class GameController : IGameController
     internal Action? RaceRulesStandIn { get; set; }
 
     // Only valid when a level is loaded.
-    private RaceAttempt Attempt => _attempt ?? throw new InvalidOperationException("No level is loaded.");
+    private RaceAttempt Attempt
+    {
+        get
+        {
+            if (_attempt is null)
+            {
+                throw new InvalidOperationException("No level is loaded.");
+            }
+
+            return _attempt;
+        }
+    }
 
     /// <inheritdoc />
     public void ShowControls()
@@ -269,7 +289,7 @@ public sealed class GameController : IGameController
         _disposed = true;
         _tickSource.Tick -= OnTick;
 
-        if (State is GameState.Countdown or GameState.Racing)
+        if (State == GameState.Countdown || State == GameState.Racing)
         {
             // We only started the clock in these states, so only stop it here.
             StopClock();
@@ -280,10 +300,16 @@ public sealed class GameController : IGameController
     }
 
     /// <inheritdoc />
-    public void KeyUp(InputKey key) => _keyboard.KeyUp(key);
+    public void KeyUp(InputKey key)
+    {
+        _keyboard.KeyUp(key);
+    }
 
     /// <inheritdoc />
-    public void ReleaseAllKeys() => _keyboard.ReleaseAll();
+    public void ReleaseAllKeys()
+    {
+        _keyboard.ReleaseAll();
+    }
 
     /// <summary>Car hit a wall. Raises <see cref="WallHit"/>. Ignored unless racing.</summary>
     /// <param name="restartRequired">True if the crash ends the attempt (goes to Crashed).</param>
@@ -296,7 +322,14 @@ public sealed class GameController : IGameController
 
         RaceSnapshot atImpact = CreateSnapshot();
         var args = new WallHitEventArgs(atImpact.CarX, atImpact.CarY, restartRequired);
-        _pendingEvents.Enqueue(() => WallHit?.Invoke(this, args));
+        _pendingEvents.Enqueue(() =>
+        {
+            EventHandler<WallHitEventArgs>? handler = WallHit;
+            if (handler is not null)
+            {
+                handler(this, args);
+            }
+        });
 
         if (restartRequired)
         {
@@ -334,7 +367,14 @@ public sealed class GameController : IGameController
         attempt.RaceStepsAtLapStart = attempt.RaceSteps;
 
         var args = new LapCompletedEventArgs(attempt.LapsCompleted, level.Laps, lapSeconds, totalSeconds);
-        _pendingEvents.Enqueue(() => LapCompleted?.Invoke(this, args));
+        _pendingEvents.Enqueue(() =>
+        {
+            EventHandler<LapCompletedEventArgs>? handler = LapCompleted;
+            if (handler is not null)
+            {
+                handler(this, args);
+            }
+        });
 
         if (attempt.LapsCompleted >= level.Laps)
         {
@@ -403,7 +443,7 @@ public sealed class GameController : IGameController
 
     private void OnTick(object? sender, TickEventArgs e)
     {
-        if (State is not (GameState.Countdown or GameState.Racing))
+        if (State != GameState.Countdown && State != GameState.Racing)
         {
             return;
         }
@@ -481,7 +521,11 @@ public sealed class GameController : IGameController
         }
 
         // TODO (M5): physics, collision/crash, laps.
-        RaceRulesStandIn?.Invoke();
+        Action? raceRules = RaceRulesStandIn;
+        if (raceRules is not null)
+        {
+            raceRules();
+        }
     }
 
     private void StartClock()
@@ -492,7 +536,10 @@ public sealed class GameController : IGameController
         _tickSource.Start();
     }
 
-    private void StopClock() => _tickSource.Stop();
+    private void StopClock()
+    {
+        _tickSource.Stop();
+    }
 
     private RaceSnapshot CreateSnapshot()
     {
@@ -522,8 +569,21 @@ public sealed class GameController : IGameController
             return;
         }
 
-        var args = new GameStateChangedEventArgs(previous, State, _attempt is null ? null : CreateSnapshot());
-        _pendingEvents.Enqueue(() => StateChanged?.Invoke(this, args));
+        RaceSnapshot? snapshot = null;
+        if (_attempt is not null)
+        {
+            snapshot = CreateSnapshot();
+        }
+
+        var args = new GameStateChangedEventArgs(previous, State, snapshot);
+        _pendingEvents.Enqueue(() =>
+        {
+            EventHandler<GameStateChangedEventArgs>? handler = StateChanged;
+            if (handler is not null)
+            {
+                handler(this, args);
+            }
+        });
     }
 
     private void QueueFrame()
@@ -534,13 +594,27 @@ public sealed class GameController : IGameController
         }
 
         var args = new RaceFrameEventArgs(CreateSnapshot());
-        _pendingEvents.Enqueue(() => FrameReady?.Invoke(this, args));
+        _pendingEvents.Enqueue(() =>
+        {
+            EventHandler<RaceFrameEventArgs>? handler = FrameReady;
+            if (handler is not null)
+            {
+                handler(this, args);
+            }
+        });
     }
 
     private void QueueError(ErrorSeverity severity, string message, string? sourceFile = null)
     {
         var args = new ControllerErrorEventArgs(severity, message, sourceFile);
-        _pendingEvents.Enqueue(() => ErrorOccurred?.Invoke(this, args));
+        _pendingEvents.Enqueue(() =>
+        {
+            EventHandler<ControllerErrorEventArgs>? handler = ErrorOccurred;
+            if (handler is not null)
+            {
+                handler(this, args);
+            }
+        });
     }
 
     /// <summary>Queues any progress file warning from <see cref="LevelProgression"/>.</summary>

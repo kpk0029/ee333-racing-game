@@ -9,14 +9,23 @@ namespace RacingGame.Tests;
 /// </summary>
 public sealed class GameControllerLevelsTests : IDisposable
 {
-    private readonly TempFolder _folder = new();
+    private readonly TempFolder _folder = new TempFolder();
 
-    private string Tracks => _folder.FullPath;
+    private string Tracks
+    {
+        get { return _folder.FullPath; }
+    }
 
-    public void Dispose() => _folder.Dispose();
+    public void Dispose()
+    {
+        _folder.Dispose();
+    }
 
     /// <summary>A controller whose levels are whatever the test wrote into its own folder.</summary>
-    private ControllerRig Rig() => new(tracksFolder: Tracks);
+    private ControllerRig Rig()
+    {
+        return new ControllerRig(tracksFolder: Tracks);
+    }
 
     // ----- what the track files provide
 

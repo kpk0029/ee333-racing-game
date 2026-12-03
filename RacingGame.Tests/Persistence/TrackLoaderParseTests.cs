@@ -9,10 +9,15 @@ public class TrackLoaderParseTests
 {
     private const string FileName = "test.json";
 
-    private static TrackLoadResult Parse(string json) => new TrackLoader().Parse(json, FileName);
+    private static TrackLoadResult Parse(string json)
+    {
+        return new TrackLoader().Parse(json, FileName);
+    }
 
-    private static TrackValidationException Fail(string json) =>
-        Assert.Throws<TrackValidationException>(() => Parse(json));
+    private static TrackValidationException Fail(string json)
+    {
+        return Assert.Throws<TrackValidationException>(() => Parse(json));
+    }
 
     [Fact]
     public void ValidTrack_LoadsEveryField()
@@ -120,21 +125,27 @@ public class TrackLoaderParseTests
     /// is written in two parts. <c>JsonDocument.Parse</c> lets it through, and only reading
     /// the text finds it.
     /// </summary>
-    public static TheoryData<string> TracksWithHalfACharacter => new()
+    public static TheoryData<string> TracksWithHalfACharacter
     {
-        // in a value
-        new TrackFileBuilder().Set("name", "\"Oval \\uD800\"").Build(),
-        new TrackFileBuilder().Set("crashPolicy", "\"\\uD800\"").Build(),
-        new TrackFileBuilder().Set("background", "\"\\uDC00.png\"").Build(),
-        new TrackFileBuilder().Set("grid", "[\"\\uD800\"]").Build(),
+        get
+        {
+            return new TheoryData<string>
+            {
+                // in a value
+                new TrackFileBuilder().Set("name", "\"Oval \\uD800\"").Build(),
+                new TrackFileBuilder().Set("crashPolicy", "\"\\uD800\"").Build(),
+                new TrackFileBuilder().Set("background", "\"\\uDC00.png\"").Build(),
+                new TrackFileBuilder().Set("grid", "[\"\\uD800\"]").Build(),
 
-        // the first half followed by an ordinary letter instead of the second half
-        new TrackFileBuilder().Set("name", "\"Oval \\uD800A\"").Build(),
+                // the first half followed by an ordinary letter instead of the second half
+                new TrackFileBuilder().Set("name", "\"Oval \\uD800A\"").Build(),
 
-        // in a field name: one the loader knows, and one it does not
-        new TrackFileBuilder().Build().Replace("\"col\"", "\"c\\uD800l\""),
-        new TrackFileBuilder().Set("extra", "1").Build().Replace("\"extra\"", "\"ex\\uD800tra\""),
-    };
+                // in a field name: one the loader knows, and one it does not
+                new TrackFileBuilder().Build().Replace("\"col\"", "\"c\\uD800l\""),
+                new TrackFileBuilder().Set("extra", "1").Build().Replace("\"extra\"", "\"ex\\uD800tra\""),
+            };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(TracksWithHalfACharacter))]

@@ -4,16 +4,19 @@ namespace RacingGame.Tests;
 
 public class RaceSnapshotTests
 {
-    private static RaceSnapshot Snapshot(double elapsedSeconds = 0.0, double carHeading = 0.0) => new()
+    private static RaceSnapshot Snapshot(double elapsedSeconds = 0.0, double carHeading = 0.0)
     {
-        State = GameState.Racing,
-        LevelNumber = 1,
-        TimeLimitSeconds = 90.0,
-        CurrentLap = 1,
-        TotalLaps = 3,
-        ElapsedSeconds = elapsedSeconds,
-        CarHeadingRadians = carHeading,
-    };
+        return new RaceSnapshot
+        {
+            State = GameState.Racing,
+            LevelNumber = 1,
+            TimeLimitSeconds = 90.0,
+            CurrentLap = 1,
+            TotalLaps = 3,
+            ElapsedSeconds = elapsedSeconds,
+            CarHeadingRadians = carHeading,
+        };
+    }
 
     [Fact]
     public void RemainingSeconds_IsLimitMinusElapsed()

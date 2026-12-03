@@ -8,11 +8,17 @@ public sealed class TrackCatalogTests : IDisposable
 {
     private const int Levels = 5;
 
-    private readonly TempFolder _folder = new();
+    private readonly TempFolder _folder = new TempFolder();
 
-    private string Tracks => _folder.FullPath;
+    private string Tracks
+    {
+        get { return _folder.FullPath; }
+    }
 
-    public void Dispose() => _folder.Dispose();
+    public void Dispose()
+    {
+        _folder.Dispose();
+    }
 
     [Theory]
     [InlineData(1, "level1.json")]

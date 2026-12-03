@@ -26,7 +26,14 @@ internal static class Program
         Console.WriteLine();
         bool progressOk = ProgressReport.Run();
 
-        return realTimeOk && stopInsideOk && sessionOk && tracksOk && progressOk ? 0 : 1;
+        if (realTimeOk && stopInsideOk && sessionOk && tracksOk && progressOk)
+        {
+            return 0;
+        }
+        else
+        {
+            return 1;
+        }
     }
 
     /// <summary>
@@ -81,7 +88,14 @@ internal static class Program
             {
                 (double _, string eventLabel, Action apply) = script.Dequeue();
                 apply();
-                label = label.Length == 0 ? eventLabel : $"{label}; {eventLabel}";
+                if (label.Length == 0)
+                {
+                    label = eventLabel;
+                }
+                else
+                {
+                    label = $"{label}; {eventLabel}";
+                }
             }
 
             loop.Advance(loop.StepSeconds);
@@ -148,9 +162,14 @@ internal static class Program
         Console.WriteLine();
 
         bool ok = drift <= AllowedDriftSeconds;
-        Console.WriteLine(ok
-            ? "  OK: simulated time tracks the real clock."
-            : $"  PROBLEM: simulated time is {drift:0.000} s away from the real clock.");
+        if (ok)
+        {
+            Console.WriteLine("  OK: simulated time tracks the real clock.");
+        }
+        else
+        {
+            Console.WriteLine($"  PROBLEM: simulated time is {drift:0.000} s away from the real clock.");
+        }
 
         return ok;
     }
@@ -193,9 +212,15 @@ internal static class Program
         tickSource.Stop();
 
         bool ok = stoppedInTime && stayedStopped && startedAgain;
-        Console.WriteLine(ok
-            ? "  OK: a tick handler can stop the source, and it starts again afterwards."
-            : $"  PROBLEM: stopped from inside a tick: {stoppedInTime}, stayed stopped: {stayedStopped}, started again: {startedAgain}.");
+        if (ok)
+        {
+            Console.WriteLine("  OK: a tick handler can stop the source, and it starts again afterwards.");
+        }
+        else
+        {
+            Console.WriteLine(
+                $"  PROBLEM: stopped from inside a tick: {stoppedInTime}, stayed stopped: {stayedStopped}, started again: {startedAgain}.");
+        }
 
         return ok;
     }

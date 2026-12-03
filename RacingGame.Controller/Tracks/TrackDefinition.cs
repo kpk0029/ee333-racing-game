@@ -65,13 +65,22 @@ public sealed class TrackDefinition
     public double StartHeadingDegrees { get; }
 
     /// <summary>The starting heading in radians.</summary>
-    public double StartHeadingRadians => StartHeadingDegrees * Math.PI / 180.0;
+    public double StartHeadingRadians
+    {
+        get { return StartHeadingDegrees * Math.PI / 180.0; }
+    }
 
     /// <summary>The x of the centre of the start cell, in pixels.</summary>
-    public double StartX => (StartCell.Col + 0.5) * CellSize;
+    public double StartX
+    {
+        get { return (StartCell.Col + 0.5) * CellSize; }
+    }
 
     /// <summary>The y of the centre of the start cell, in pixels.</summary>
-    public double StartY => (StartCell.Row + 0.5) * CellSize;
+    public double StartY
+    {
+        get { return (StartCell.Row + 0.5) * CellSize; }
+    }
 
     /// <summary>The number of cells across.</summary>
     public int Columns { get; }
@@ -80,19 +89,31 @@ public sealed class TrackDefinition
     public int Rows { get; }
 
     /// <summary>The track's width in pixels.</summary>
-    public double Width => Columns * CellSize;
+    public double Width
+    {
+        get { return Columns * CellSize; }
+    }
 
     /// <summary>The track's height in pixels.</summary>
-    public double Height => Rows * CellSize;
+    public double Height
+    {
+        get { return Rows * CellSize; }
+    }
 
     /// <summary>Raw grid rows, top first.</summary>
     public IReadOnlyList<string> GridRows { get; }
 
     /// <summary>The cells of the start/finish line, in reading order.</summary>
-    public IReadOnlyList<GridPosition> StartLineCells => _startLine;
+    public IReadOnlyList<GridPosition> StartLineCells
+    {
+        get { return _startLine; }
+    }
 
     /// <summary>How many checkpoints a lap has. Always at least 1.</summary>
-    public int CheckpointCount => _checkpoints.Length;
+    public int CheckpointCount
+    {
+        get { return _checkpoints.Length; }
+    }
 
     /// <summary>The cells of one checkpoint, in reading order.</summary>
     /// <param name="number">The checkpoint number, from 1 to <see cref="CheckpointCount"/>.</param>
@@ -108,15 +129,39 @@ public sealed class TrackDefinition
     }
 
     /// <summary>Cell type. Out of bounds is a wall.</summary>
-    public TrackCell CellAt(int col, int row) =>
-        IsInside(col, row) ? TrackSymbols.Classify(_grid[row][col]) : TrackCell.Wall;
+    public TrackCell CellAt(int col, int row)
+    {
+        if (IsInside(col, row))
+        {
+            return TrackSymbols.Classify(_grid[row][col]);
+        }
+        else
+        {
+            return TrackCell.Wall;
+        }
+    }
 
     /// <summary>Checkpoint number (1-9), or 0.</summary>
-    public int CheckpointAt(int col, int row) =>
-        IsInside(col, row) ? TrackSymbols.CheckpointNumber(_grid[row][col]) : 0;
+    public int CheckpointAt(int col, int row)
+    {
+        if (IsInside(col, row))
+        {
+            return TrackSymbols.CheckpointNumber(_grid[row][col]);
+        }
+        else
+        {
+            return 0;
+        }
+    }
 
     /// <summary>True when the cell is a wall or lies outside the grid.</summary>
-    public bool IsWall(int col, int row) => CellAt(col, row) == TrackCell.Wall;
+    public bool IsWall(int col, int row)
+    {
+        return CellAt(col, row) == TrackCell.Wall;
+    }
 
-    private bool IsInside(int col, int row) => row >= 0 && row < Rows && col >= 0 && col < Columns;
+    private bool IsInside(int col, int row)
+    {
+        return row >= 0 && row < Rows && col >= 0 && col < Columns;
+    }
 }

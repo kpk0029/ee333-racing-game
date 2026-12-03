@@ -9,7 +9,10 @@ public sealed class TrackLoaderFileTests : IDisposable
 {
     private readonly TempFolder _folder = new TempFolder();
 
-    public void Dispose() => _folder.Dispose();
+    public void Dispose()
+    {
+        _folder.Dispose();
+    }
 
     [Fact]
     public void ValidFile_Loads()

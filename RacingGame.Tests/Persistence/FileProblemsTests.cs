@@ -8,8 +8,10 @@ namespace RacingGame.Tests.Persistence;
 /// </summary>
 public class FileProblemsTests
 {
-    private static string Describe(string message, string filePath) =>
-        FileProblems.Describe(new IOException(message), filePath);
+    private static string Describe(string message, string filePath)
+    {
+        return FileProblems.Describe(new IOException(message), filePath);
+    }
 
     [Theory]
     [InlineData(

@@ -66,13 +66,22 @@ public sealed class GameLoop
     public long TotalSteps { get; private set; }
 
     /// <summary>Simulated time since construction or the last <see cref="Reset"/>, in seconds.</summary>
-    public double SimulatedSeconds => TotalSteps * StepSeconds;
+    public double SimulatedSeconds
+    {
+        get { return TotalSteps * StepSeconds; }
+    }
 
     /// <summary>Steps needed to cover a duration, rounded up (3 s = 180).</summary>
-    public long StepsToCover(double seconds) => (long)Math.Ceiling((seconds / StepSeconds) - Tolerance);
+    public long StepsToCover(double seconds)
+    {
+        return (long)Math.Ceiling((seconds / StepSeconds) - Tolerance);
+    }
 
     /// <summary>Whole steps that fit in a duration, rounded down (90 s = 5400).</summary>
-    public long WholeStepsWithin(double seconds) => (long)Math.Floor((seconds / StepSeconds) + Tolerance);
+    public long WholeStepsWithin(double seconds)
+    {
+        return (long)Math.Floor((seconds / StepSeconds) + Tolerance);
+    }
 
     /// <summary>Adds elapsed real time and runs the steps it covers.</summary>
     /// <param name="elapsedSeconds">Time since last call. Ignored if &lt;= 0 or NaN.</param>
@@ -99,7 +108,11 @@ public sealed class GameLoop
 
         if (steps > 0)
         {
-            FrameCompleted?.Invoke(this, EventArgs.Empty);
+            EventHandler? handler = FrameCompleted;
+            if (handler is not null)
+            {
+                handler(this, EventArgs.Empty);
+            }
         }
 
         return steps;
@@ -134,5 +147,8 @@ public sealed class GameLoop
         _tickSource = null;
     }
 
-    private void OnTick(object? sender, TickEventArgs e) => Advance(e.ElapsedSeconds);
+    private void OnTick(object? sender, TickEventArgs e)
+    {
+        Advance(e.ElapsedSeconds);
+    }
 }

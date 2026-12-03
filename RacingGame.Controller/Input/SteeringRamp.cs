@@ -43,19 +43,34 @@ public sealed class SteeringRamp
             return Value;
         }
 
-        target = float.IsNaN(target) ? 0f : Math.Clamp(target, -1f, 1f);
+        if (float.IsNaN(target))
+        {
+            target = 0f;
+        }
+        else
+        {
+            target = Math.Clamp(target, -1f, 1f);
+        }
 
         float maxChange = (float)(RatePerSecond * deltaSeconds);
         float difference = target - Value;
 
         // Snap to target when in reach to avoid overshoot/rounding drift.
-        Value = Math.Abs(difference) <= maxChange
-            ? target
-            : Value + (Math.Sign(difference) * maxChange);
+        if (Math.Abs(difference) <= maxChange)
+        {
+            Value = target;
+        }
+        else
+        {
+            Value = Value + (Math.Sign(difference) * maxChange);
+        }
 
         return Value;
     }
 
     /// <summary>Resets to center.</summary>
-    public void Reset() => Value = 0f;
+    public void Reset()
+    {
+        Value = 0f;
+    }
 }

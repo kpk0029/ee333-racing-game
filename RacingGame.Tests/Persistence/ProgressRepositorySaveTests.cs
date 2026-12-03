@@ -11,21 +11,37 @@ public sealed class ProgressRepositorySaveTests : IDisposable
 {
     private const int Levels = 5;
 
-    private readonly TempFolder _folder = new();
+    private readonly TempFolder _folder = new TempFolder();
 
-    private string ProgressPath => _folder.PathTo("progress.json");
+    private string ProgressPath
+    {
+        get { return _folder.PathTo("progress.json"); }
+    }
 
-    private string TempPath => _folder.PathTo("progress.json.tmp");
+    private string TempPath
+    {
+        get { return _folder.PathTo("progress.json.tmp"); }
+    }
 
-    public void Dispose() => _folder.Dispose();
+    public void Dispose()
+    {
+        _folder.Dispose();
+    }
 
-    private ProgressRepository Repository() => new(ProgressPath, Levels);
+    private ProgressRepository Repository()
+    {
+        return new ProgressRepository(ProgressPath, Levels);
+    }
 
-    private static SavedProgress Progress(int highestEarnedLevel, params (int Level, double Seconds)[] times) =>
-        new(highestEarnedLevel, times.ToDictionary(time => time.Level, time => time.Seconds));
+    private static SavedProgress Progress(int highestEarnedLevel, params (int Level, double Seconds)[] times)
+    {
+        return new SavedProgress(highestEarnedLevel, times.ToDictionary(time => time.Level, time => time.Seconds));
+    }
 
-    private string[] FilesInTheFolder() =>
-        Directory.EnumerateFileSystemEntries(_folder.FullPath).Select(path => Path.GetFileName(path)).Order().ToArray();
+    private string[] FilesInTheFolder()
+    {
+        return Directory.EnumerateFileSystemEntries(_folder.FullPath).Select(path => Path.GetFileName(path)).Order().ToArray();
+    }
 
     private void AssertComesBackTheSame(SavedProgress saved)
     {
@@ -42,15 +58,22 @@ public sealed class ProgressRepositorySaveTests : IDisposable
     // ----- saving
 
     [Fact]
-    public void Save_ThenLoad_ANewPlayer_ComesBackTheSame() => AssertComesBackTheSame(SavedProgress.Fresh);
+    public void Save_ThenLoad_ANewPlayer_ComesBackTheSame()
+    {
+        AssertComesBackTheSame(SavedProgress.Fresh);
+    }
 
     [Fact]
-    public void Save_ThenLoad_PartWayThroughTheGame_ComesBackTheSame() =>
+    public void Save_ThenLoad_PartWayThroughTheGame_ComesBackTheSame()
+    {
         AssertComesBackTheSame(Progress(3, (1, 61.25), (2, 3605 / 60.0)));
+    }
 
     [Fact]
-    public void Save_ThenLoad_EveryLevelFinished_ComesBackTheSame() =>
+    public void Save_ThenLoad_EveryLevelFinished_ComesBackTheSame()
+    {
         AssertComesBackTheSame(Progress(5, (1, 10.5), (2, 20.25), (3, 30.125), (4, 40.0), (5, 0.1 + 0.2)));
+    }
 
     [Fact]
     public void Save_WritesTheFileAsPlainUtf8Text()

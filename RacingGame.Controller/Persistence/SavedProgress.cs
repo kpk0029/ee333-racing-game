@@ -10,7 +10,7 @@ namespace RacingGame.Controller.Persistence;
 /// </remarks>
 public sealed class SavedProgress
 {
-    private readonly SortedDictionary<int, double> _bestTimes = new();
+    private readonly SortedDictionary<int, double> _bestTimes = new SortedDictionary<int, double>();
 
     /// <param name="highestEarnedLevel">Highest level earned (&gt;= 1).</param>
     /// <param name="bestTimes">Best time in seconds, keyed by level number.</param>
@@ -51,7 +51,7 @@ public sealed class SavedProgress
     }
 
     /// <summary>New player: only level 1 unlocked.</summary>
-    public static SavedProgress Fresh { get; } = new(1, new Dictionary<int, double>());
+    public static SavedProgress Fresh { get; } = new SavedProgress(1, new Dictionary<int, double>());
 
     /// <summary>
     /// Highest level earned; levels 1..n are unlocked. Skip-unlocks past broken tracks
@@ -63,9 +63,21 @@ public sealed class SavedProgress
     public IReadOnlyDictionary<int, double> BestTimes { get; }
 
     /// <summary>Best time for a level, or null.</summary>
-    public double? BestTimeFor(int levelNumber) =>
-        _bestTimes.TryGetValue(levelNumber, out double seconds) ? seconds : null;
+    public double? BestTimeFor(int levelNumber)
+    {
+        if (_bestTimes.TryGetValue(levelNumber, out double seconds))
+        {
+            return seconds;
+        }
+        else
+        {
+            return null;
+        }
+    }
 
     /// <summary>Serializes to progress file JSON.</summary>
-    public string ToJson() => ProgressFormat.Write(this);
+    public string ToJson()
+    {
+        return ProgressFormat.Write(this);
+    }
 }

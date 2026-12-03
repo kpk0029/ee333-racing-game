@@ -14,17 +14,29 @@ public sealed class GameControllerProgressTests : IDisposable
 {
     private const int Laps = TestTracks.Laps;
 
-    private readonly TempFolder _folder = new();
+    private readonly TempFolder _folder = new TempFolder();
 
     /// <summary>In a folder that does not exist until the first save.</summary>
-    private string ProgressPath => _folder.PathTo("saves", "progress.json");
+    private string ProgressPath
+    {
+        get { return _folder.PathTo("saves", "progress.json"); }
+    }
 
-    private string BackupPath => ProgressPath + ".bak";
+    private string BackupPath
+    {
+        get { return ProgressPath + ".bak"; }
+    }
 
-    public void Dispose() => _folder.Dispose();
+    public void Dispose()
+    {
+        _folder.Dispose();
+    }
 
     /// <summary>A controller on this test's progress file: the game being opened.</summary>
-    private ControllerRig Open(string? tracksFolder = null) => new(tracksFolder: tracksFolder, progressFile: ProgressPath);
+    private ControllerRig Open(string? tracksFolder = null)
+    {
+        return new ControllerRig(tracksFolder: tracksFolder, progressFile: ProgressPath);
+    }
 
     /// <summary>A tracks folder with a valid file for every level except the ones named.</summary>
     private string TracksWithout(params int[] missingLevels)
@@ -41,8 +53,10 @@ public sealed class GameControllerProgressTests : IDisposable
         File.WriteAllText(ProgressPath, text);
     }
 
-    private void PutOnDisk(int highestEarnedLevel, params (int Level, double Seconds)[] times) =>
+    private void PutOnDisk(int highestEarnedLevel, params (int Level, double Seconds)[] times)
+    {
         PutOnDisk(new SavedProgress(highestEarnedLevel, times.ToDictionary(t => t.Level, t => t.Seconds)).ToJson());
+    }
 
     private SavedProgress OnDisk()
     {

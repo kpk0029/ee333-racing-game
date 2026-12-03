@@ -13,7 +13,10 @@ internal sealed class TempFolder : IDisposable
 
     public string FullPath { get; }
 
-    public string PathTo(params string[] parts) => Path.Combine(FullPath, Path.Combine(parts));
+    public string PathTo(params string[] parts)
+    {
+        return Path.Combine(FullPath, Path.Combine(parts));
+    }
 
     /// <summary>Writes a text file as UTF-8 without a byte order mark and returns its path.</summary>
     public string Write(string fileName, string content)
@@ -27,7 +30,13 @@ internal sealed class TempFolder : IDisposable
     public string Touch(params string[] parts)
     {
         string path = PathTo(parts);
-        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? FullPath);
+        string? folder = Path.GetDirectoryName(path);
+        if (folder is null)
+        {
+            folder = FullPath;
+        }
+
+        Directory.CreateDirectory(folder);
         File.WriteAllBytes(path, Array.Empty<byte>());
         return path;
     }

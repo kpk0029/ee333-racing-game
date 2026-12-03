@@ -7,10 +7,15 @@ namespace RacingGame.Tests.Tracks;
 /// <summary>TrackDefinition queries, using the 2-wide test track.</summary>
 public class TrackDefinitionTests
 {
-    private static TrackDefinition Load(TrackFileBuilder file) =>
-        new TrackLoader().Parse(file.Build(), "test.json").Track;
+    private static TrackDefinition Load(TrackFileBuilder file)
+    {
+        return new TrackLoader().Parse(file.Build(), "test.json").Track;
+    }
 
-    private static TrackDefinition Wide() => Load(TrackFileBuilder.Wide());
+    private static TrackDefinition Wide()
+    {
+        return Load(TrackFileBuilder.Wide());
+    }
 
     [Fact]
     public void Size_IsCellsTimesCellSize()

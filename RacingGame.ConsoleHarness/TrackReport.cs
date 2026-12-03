@@ -39,9 +39,14 @@ internal static class TrackReport
             new ScriptedTickSource(), new GameControllerOptions { ProgressFile = null });
         foreach (LevelInfo level in controller.Levels)
         {
-            Console.WriteLine(level.IsAvailable
-                ? $"      level {level.Number}  ok           \"{level.Name}\""
-                : $"      level {level.Number}  unavailable  {level.UnavailableReason}");
+            if (level.IsAvailable)
+            {
+                Console.WriteLine($"      level {level.Number}  ok           \"{level.Name}\"");
+            }
+            else
+            {
+                Console.WriteLine($"      level {level.Number}  unavailable  {level.UnavailableReason}");
+            }
         }
 
         Console.WriteLine();

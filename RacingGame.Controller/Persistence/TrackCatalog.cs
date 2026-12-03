@@ -20,8 +20,10 @@ internal sealed record TrackCatalogEntry(
 internal static class TrackCatalog
 {
     /// <summary>Track file name for a level (<c>level1.json</c>).</summary>
-    public static string FileNameFor(int levelNumber) =>
-        "level" + levelNumber.ToString(CultureInfo.InvariantCulture) + ".json";
+    public static string FileNameFor(int levelNumber)
+    {
+        return "level" + levelNumber.ToString(CultureInfo.InvariantCulture) + ".json";
+    }
 
     /// <summary>
     /// Loads every level file. Failures get an <see cref="TrackCatalogEntry.Error"/> and

@@ -48,8 +48,14 @@ public sealed record RaceSnapshot
     public double? BestTimeSeconds { get; init; }
 
     /// <summary>Heading in degrees (for Graphics.RotateTransform).</summary>
-    public double CarHeadingDegrees => CarHeadingRadians * (180.0 / Math.PI);
+    public double CarHeadingDegrees
+    {
+        get { return CarHeadingRadians * (180.0 / Math.PI); }
+    }
 
     /// <summary>Time left before the limit. Never negative.</summary>
-    public double RemainingSeconds => Math.Max(0.0, TimeLimitSeconds - ElapsedSeconds);
+    public double RemainingSeconds
+    {
+        get { return Math.Max(0.0, TimeLimitSeconds - ElapsedSeconds); }
+    }
 }

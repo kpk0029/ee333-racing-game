@@ -10,13 +10,28 @@ internal static class TrackSymbols
     public const char LastCheckpoint = '9';
     public const string Legend = "# wall, . road, S start/finish line, 1-9 checkpoints";
 
-    public static bool IsCheckpoint(char symbol) => symbol >= FirstCheckpoint && symbol <= LastCheckpoint;
+    public static bool IsCheckpoint(char symbol)
+    {
+        return symbol >= FirstCheckpoint && symbol <= LastCheckpoint;
+    }
 
-    public static bool IsLegal(char symbol) =>
-        symbol == Wall || symbol == Road || symbol == StartLine || IsCheckpoint(symbol);
+    public static bool IsLegal(char symbol)
+    {
+        return symbol == Wall || symbol == Road || symbol == StartLine || IsCheckpoint(symbol);
+    }
 
     /// <summary>1 to 9 for a checkpoint character, otherwise 0.</summary>
-    public static int CheckpointNumber(char symbol) => IsCheckpoint(symbol) ? symbol - '0' : 0;
+    public static int CheckpointNumber(char symbol)
+    {
+        if (IsCheckpoint(symbol))
+        {
+            return symbol - '0';
+        }
+        else
+        {
+            return 0;
+        }
+    }
 
     public static TrackCell Classify(char symbol)
     {
@@ -30,6 +45,11 @@ internal static class TrackSymbols
             return TrackCell.StartLine;
         }
 
-        return IsCheckpoint(symbol) ? TrackCell.Checkpoint : TrackCell.Wall;
+        if (IsCheckpoint(symbol))
+        {
+            return TrackCell.Checkpoint;
+        }
+
+        return TrackCell.Wall;
     }
 }

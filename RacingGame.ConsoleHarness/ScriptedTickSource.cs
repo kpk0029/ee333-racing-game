@@ -14,9 +14,15 @@ internal sealed class ScriptedTickSource : ITickSource
 
     public bool IsRunning { get; private set; }
 
-    public void Start() => IsRunning = true;
+    public void Start()
+    {
+        IsRunning = true;
+    }
 
-    public void Stop() => IsRunning = false;
+    public void Stop()
+    {
+        IsRunning = false;
+    }
 
     /// <summary>
     /// Lets <paramref name="seconds"/> go by at 60 ticks per second.
@@ -29,7 +35,11 @@ internal sealed class ScriptedTickSource : ITickSource
         {
             if (IsRunning)
             {
-                Tick?.Invoke(this, new TickEventArgs(TickSeconds));
+                EventHandler<TickEventArgs>? handler = Tick;
+                if (handler is not null)
+                {
+                    handler(this, new TickEventArgs(TickSeconds));
+                }
             }
         }
     }

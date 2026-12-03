@@ -12,7 +12,7 @@ namespace RacingGame.ConsoleHarness;
 /// </remarks>
 internal sealed class StopwatchTickSource : ITickSource, IDisposable
 {
-    private readonly object _gate = new();
+    private readonly object _gate = new object();
     private readonly double _intervalSeconds;
     private TickRun? _run;
 
@@ -96,7 +96,10 @@ internal sealed class StopwatchTickSource : ITickSource, IDisposable
     }
 
     /// <summary>Stops the tick thread.</summary>
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        Stop();
+    }
 
     private void Run(TickRun run)
     {
@@ -119,7 +122,12 @@ internal sealed class StopwatchTickSource : ITickSource, IDisposable
                     continue;
                 }
 
-                Tick?.Invoke(this, new TickEventArgs(now - previous));
+                EventHandler<TickEventArgs>? handler = Tick;
+                if (handler is not null)
+                {
+                    handler(this, new TickEventArgs(now - previous));
+                }
+
                 previous = now;
 
                 // Schedule off the planned time so drift doesn't add up. If we're a full
@@ -146,7 +154,7 @@ internal sealed class StopwatchTickSource : ITickSource, IDisposable
     {
         public Thread? Thread { get; set; }
 
-        public CancellationTokenSource Cancellation { get; } = new();
+        public CancellationTokenSource Cancellation { get; } = new CancellationTokenSource();
 
         /// <summary>
         /// True if stopped from inside a tick; the thread then disposes <see cref="Cancellation"/> itself.

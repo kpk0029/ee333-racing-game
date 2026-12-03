@@ -6,8 +6,10 @@ namespace RacingGame.Tests.Persistence;
 /// <summary>Required fields: present, of the right kind and in range.</summary>
 public class TrackLoaderFieldTests
 {
-    private static TrackValidationException Fail(string json) =>
-        Assert.Throws<TrackValidationException>(() => new TrackLoader().Parse(json, "test.json"));
+    private static TrackValidationException Fail(string json)
+    {
+        return Assert.Throws<TrackValidationException>(() => new TrackLoader().Parse(json, "test.json"));
+    }
 
     [Theory]
     [InlineData("name")]

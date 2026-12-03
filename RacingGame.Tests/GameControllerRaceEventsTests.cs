@@ -68,9 +68,9 @@ public class GameControllerRaceEventsTests
         Assert.Equal(GameState.Finished, rig.Controller.State);
         Assert.False(rig.Ticks.IsRunning);
         Assert.Equal(new[] { $"Lap {Laps}", "State Racing>Finished" }, rig.Log);
-        Assert.True(rig.Laps[^1].IsFinalLap);
+        Assert.True(rig.Laps[rig.Laps.Count - 1].IsFinalLap);
 
-        RaceSnapshot atFinish = rig.StateChanges[^1].Snapshot!;
+        RaceSnapshot atFinish = rig.StateChanges[rig.StateChanges.Count - 1].Snapshot!;
         Assert.Equal(GameState.Finished, atFinish.State);
         Assert.Equal(60.0, atFinish.ElapsedSeconds, 9);
         Assert.Equal(Laps, atFinish.CurrentLap);
@@ -118,11 +118,11 @@ public class GameControllerRaceEventsTests
         var rig = new ControllerRig();
 
         FinishLevelOneIn(rig, seconds: 60);
-        Assert.Null(rig.StateChanges[^1].Snapshot!.BestTimeSeconds);
+        Assert.Null(rig.StateChanges[rig.StateChanges.Count - 1].Snapshot!.BestTimeSeconds);
 
         // Second attempt, faster: the snapshot still shows 60, so 40 < 60 reads as a new record.
         FinishLevelOneIn(rig, seconds: 40);
-        RaceSnapshot atFinish = rig.StateChanges[^1].Snapshot!;
+        RaceSnapshot atFinish = rig.StateChanges[rig.StateChanges.Count - 1].Snapshot!;
         Assert.Equal(60.0, atFinish.BestTimeSeconds!.Value, 9);
         Assert.True(atFinish.ElapsedSeconds < atFinish.BestTimeSeconds);
     }
@@ -193,7 +193,7 @@ public class GameControllerRaceEventsTests
         Assert.False(rig.Ticks.IsRunning);
         Assert.Equal(new[] { "WallHit", "State Racing>Crashed" }, rig.Log);
         Assert.True(Assert.Single(rig.WallHits).RestartRequired);
-        Assert.Equal(4.0, rig.StateChanges[^1].Snapshot!.ElapsedSeconds, 9);
+        Assert.Equal(4.0, rig.StateChanges[rig.StateChanges.Count - 1].Snapshot!.ElapsedSeconds, 9);
     }
 
     [Fact]

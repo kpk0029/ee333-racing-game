@@ -6,7 +6,7 @@ namespace RacingGame.Controller.Input;
 /// </summary>
 public sealed class InputBindings
 {
-    private readonly Dictionary<InputKey, InputAction> _actionByKey = new();
+    private readonly Dictionary<InputKey, InputAction> _actionByKey = new Dictionary<InputKey, InputAction>();
 
     /// <summary>Creates a map from (key, action) pairs.</summary>
     /// <exception cref="ArgumentException">
@@ -37,7 +37,7 @@ public sealed class InputBindings
     }
 
     /// <summary>W/S throttle/brake, A/D steer, Esc pause, Enter/Space confirm.</summary>
-    public static InputBindings Wasd { get; } = new(
+    public static InputBindings Wasd { get; } = new InputBindings(
         (InputKey.W, InputAction.Accelerate),
         (InputKey.S, InputAction.Brake),
         (InputKey.A, InputAction.SteerLeft),
@@ -47,19 +47,27 @@ public sealed class InputBindings
         (InputKey.Space, InputAction.Confirm));
 
     /// <summary>Arrow keys, driving only (e.g. player 2).</summary>
-    public static InputBindings Arrows { get; } = new(
+    public static InputBindings Arrows { get; } = new InputBindings(
         (InputKey.Up, InputAction.Accelerate),
         (InputKey.Down, InputAction.Brake),
         (InputKey.Left, InputAction.SteerLeft),
         (InputKey.Right, InputAction.SteerRight));
 
     /// <summary>Number of bound keys.</summary>
-    public int Count => _actionByKey.Count;
+    public int Count
+    {
+        get { return _actionByKey.Count; }
+    }
 
     /// <summary>True if <paramref name="key"/> has an action in this map.</summary>
-    public bool IsBound(InputKey key) => _actionByKey.ContainsKey(key);
+    public bool IsBound(InputKey key)
+    {
+        return _actionByKey.ContainsKey(key);
+    }
 
     /// <summary>Looks up the action for a key. Returns false for unbound keys.</summary>
-    public bool TryGetAction(InputKey key, out InputAction action) =>
-        _actionByKey.TryGetValue(key, out action);
+    public bool TryGetAction(InputKey key, out InputAction action)
+    {
+        return _actionByKey.TryGetValue(key, out action);
+    }
 }

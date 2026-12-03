@@ -11,14 +11,20 @@ public sealed class GameControllerOpenHandlerTests : IDisposable
 {
     private const double Step = ControllerRig.Step;
 
-    private readonly TempFolder _folder = new();
+    private readonly TempFolder _folder = new TempFolder();
 
-    public void Dispose() => _folder.Dispose();
+    public void Dispose()
+    {
+        _folder.Dispose();
+    }
 
     /// <summary>
     /// Simulates a message box open for N ticks (timer fires from inside the handler).
     /// </summary>
-    private static void KeepOpen(ControllerRig rig, int ticks) => rig.RunSteps(ticks);
+    private static void KeepOpen(ControllerRig rig, int ticks)
+    {
+        rig.RunSteps(ticks);
+    }
 
     [Fact]
     public void WarningShownWhenALevelStarts_TheCountdownWaitsForTheBoxToClose()

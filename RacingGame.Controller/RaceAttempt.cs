@@ -42,5 +42,5 @@ internal sealed class RaceAttempt
     /// <summary>Input from the last step (steering smoothed).</summary>
     public ControlInput Input { get; set; } = ControlInput.None;
 
-    public SteeringRamp Steering { get; } = new();
+    public SteeringRamp Steering { get; } = new SteeringRamp();
 }

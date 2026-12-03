@@ -36,19 +36,34 @@ internal sealed class LevelProgression
     public LevelProgression(string tracksFolder, int levelCount, double stepSeconds, string? progressFile)
     {
         _slots = LoadLevels(tracksFolder, levelCount, stepSeconds);
-        _progressFile = progressFile is null ? null : new ProgressRepository(progressFile, levelCount);
+
+        if (progressFile is null)
+        {
+            _progressFile = null;
+        }
+        else
+        {
+            _progressFile = new ProgressRepository(progressFile, levelCount);
+        }
+
         LoadProgress();
         Levels = BuildLevelList();
     }
 
     /// <summary>Total levels, including unavailable ones.</summary>
-    public int Count => _slots.Length;
+    public int Count
+    {
+        get { return _slots.Length; }
+    }
 
     /// <summary>Level list for the menu. Rebuilt after each finish.</summary>
     public IReadOnlyList<LevelInfo> Levels { get; private set; }
 
     /// <summary>Level by number (1-based).</summary>
-    public LevelSlot Slot(int levelNumber) => _slots[levelNumber - 1];
+    public LevelSlot Slot(int levelNumber)
+    {
+        return _slots[levelNumber - 1];
+    }
 
     /// <summary>Returns the load warning once, then null.</summary>
     public ProgressWarning? TakeLoadWarning()
@@ -115,9 +130,16 @@ internal sealed class LevelProgression
 
             if (loaded.Outcome == ProgressLoadOutcome.Reset)
             {
-                string oldFile = loaded.BackupFileName is null
-                    ? "The old file could not be set aside and will be replaced at the next save."
-                    : $"The old file was kept as {loaded.BackupFileName}.";
+                string oldFile;
+                if (loaded.BackupFileName is null)
+                {
+                    oldFile = "The old file could not be set aside and will be replaced at the next save.";
+                }
+                else
+                {
+                    oldFile = $"The old file was kept as {loaded.BackupFileName}.";
+                }
+
                 _loadWarning = new ProgressWarning(
                     $"Saved progress could not be used, so progress starts again from level 1. {oldFile} {loaded.Problem}",
                     _progressFile.FileName);

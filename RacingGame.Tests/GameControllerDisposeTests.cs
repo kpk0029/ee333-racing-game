@@ -11,10 +11,16 @@ public class GameControllerDisposeTests
 {
     private const double Step = ControllerRig.Step;
 
-    public static TheoryData<string> PlayerCalls => new()
+    public static TheoryData<string> PlayerCalls
     {
-        "ShowControls", "StartLevel", "StartLevelThatDoesNotExist", "Pause", "Resume", "RestartLevel", "ReturnToMenu", "Escape",
-    };
+        get
+        {
+            return new TheoryData<string>
+            {
+                "ShowControls", "StartLevel", "StartLevelThatDoesNotExist", "Pause", "Resume", "RestartLevel", "ReturnToMenu", "Escape",
+            };
+        }
+    }
 
     private static void Make(IGameController controller, string call)
     {

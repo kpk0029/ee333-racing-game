@@ -6,9 +6,15 @@ namespace RacingGame.Tests.Persistence;
 /// <summary>The level 1 track file that ships with the game, read from the build output folder.</summary>
 public class Level1TrackTests
 {
-    private static string Level1Path => Path.Combine(AppContext.BaseDirectory, "Tracks", "level1.json");
+    private static string Level1Path
+    {
+        get { return Path.Combine(AppContext.BaseDirectory, "Tracks", "level1.json"); }
+    }
 
-    private static TrackLoadResult LoadLevel1() => new TrackLoader().Load(Level1Path);
+    private static TrackLoadResult LoadLevel1()
+    {
+        return new TrackLoader().Load(Level1Path);
+    }
 
     [Fact]
     public void File_IsCopiedNextToTheProgram()

@@ -5,8 +5,10 @@ namespace RacingGame.Tests.Persistence;
 /// <summary>The record of progress that goes into and comes out of the progress file.</summary>
 public class SavedProgressTests
 {
-    private static Dictionary<int, double> Times(params (int Level, double Seconds)[] times) =>
-        times.ToDictionary(time => time.Level, time => time.Seconds);
+    private static Dictionary<int, double> Times(params (int Level, double Seconds)[] times)
+    {
+        return times.ToDictionary(time => time.Level, time => time.Seconds);
+    }
 
     [Fact]
     public void Fresh_IsLevelOneUnlockedAndNothingFinished()

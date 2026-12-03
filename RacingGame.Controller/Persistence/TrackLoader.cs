@@ -54,7 +54,7 @@ public sealed class TrackLoader
     private const string ForbiddenPathCharacters = "<>:\"|?*";
 
     // Hand-written files, so allow comments and trailing commas.
-    private static readonly JsonDocumentOptions JsonOptions = new()
+    private static readonly JsonDocumentOptions JsonOptions = new JsonDocumentOptions
     {
         CommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
@@ -67,7 +67,14 @@ public sealed class TrackLoader
     /// <exception cref="ArgumentOutOfRangeException">An option isn't positive and finite.</exception>
     public TrackLoader(TrackLoaderOptions? options = null)
     {
-        _options = options ?? new TrackLoaderOptions();
+        if (options is null)
+        {
+            _options = new TrackLoaderOptions();
+        }
+        else
+        {
+            _options = options;
+        }
 
         if (!(double.IsFinite(_options.MaxCarSpeed) && _options.MaxCarSpeed > 0))
         {
@@ -427,7 +434,17 @@ public sealed class TrackLoader
         var ring = new List<(GridPosition Cell, int Side)>();
         for (int col = first.Col - 1; col <= last.Col + 1; col++)
         {
-            ring.Add((new GridPosition(col, first.Row - 1), col >= first.Col && col <= last.Col ? 0 : Corner));
+            int side;
+            if (col >= first.Col && col <= last.Col)
+            {
+                side = 0;
+            }
+            else
+            {
+                side = Corner;
+            }
+
+            ring.Add((new GridPosition(col, first.Row - 1), side));
         }
 
         for (int row = first.Row; row <= last.Row; row++)
@@ -437,7 +454,17 @@ public sealed class TrackLoader
 
         for (int col = last.Col + 1; col >= first.Col - 1; col--)
         {
-            ring.Add((new GridPosition(col, last.Row + 1), col >= first.Col && col <= last.Col ? 2 : Corner));
+            int side;
+            if (col >= first.Col && col <= last.Col)
+            {
+                side = 2;
+            }
+            else
+            {
+                side = Corner;
+            }
+
+            ring.Add((new GridPosition(col, last.Row + 1), side));
         }
 
         for (int row = last.Row; row >= first.Row; row--)
@@ -447,7 +474,15 @@ public sealed class TrackLoader
 
         // Start after a wall so a run doesn't wrap around the list end.
         int firstWall = ring.FindIndex(entry => !IsRoad(grid, entry.Cell));
-        int start = firstWall < 0 ? 0 : firstWall + 1;
+        int start;
+        if (firstWall < 0)
+        {
+            start = 0;
+        }
+        else
+        {
+            start = firstWall + 1;
+        }
 
         // Sides touched by each run of road.
         var runs = new List<List<(GridPosition Cell, int Side)>>();
@@ -501,18 +536,22 @@ public sealed class TrackLoader
     }
 
     private static TrackValidationException DrivenAround(
-        string fileName, string name, GridPosition oneSide, GridPosition otherSide) =>
-        new(
+        string fileName, string name, GridPosition oneSide, GridPosition otherSide)
+    {
+        return new TrackValidationException(
             fileName,
             GridField,
             $"{name} can be driven around: the road at {oneSide} and the road at {otherSide} join up without crossing it. "
             + "A line must reach across the road from wall to wall.");
+    }
 
     /// <summary>In bounds and not a wall (line cells count as road).</summary>
-    private static bool IsRoad(string[] grid, GridPosition cell) =>
-        cell.Row >= 0 && cell.Row < grid.Length
-        && cell.Col >= 0 && cell.Col < grid[cell.Row].Length
-        && grid[cell.Row][cell.Col] != TrackSymbols.Wall;
+    private static bool IsRoad(string[] grid, GridPosition cell)
+    {
+        return cell.Row >= 0 && cell.Row < grid.Length
+            && cell.Col >= 0 && cell.Col < grid[cell.Row].Length
+            && grid[cell.Row][cell.Col] != TrackSymbols.Wall;
+    }
 
     /// <summary>Check 8: car moves less than one cell per step at top speed.</summary>
     private void CheckNoTunneling(double cellSize, string fileName)
@@ -537,7 +576,13 @@ public sealed class TrackLoader
             throw new TrackValidationException(fileName, CrashPolicyField, $"{choices}, but it is {JsonText.Describe(value)}.");
         }
 
-        string text = (value.GetString() ?? string.Empty).Trim();
+        string? text = value.GetString();
+        if (text is null)
+        {
+            text = string.Empty;
+        }
+
+        text = text.Trim();
         if (string.Equals(text, nameof(CrashRule.RestartOnCrash), StringComparison.OrdinalIgnoreCase))
         {
             return CrashRule.RestartOnCrash;
@@ -564,7 +609,13 @@ public sealed class TrackLoader
                 fileName, BackgroundField, $"Must be an image file name in quotes, but it is {JsonText.Describe(value)}.");
         }
 
-        string text = (value.GetString() ?? string.Empty).Trim();
+        string? text = value.GetString();
+        if (text is null)
+        {
+            text = string.Empty;
+        }
+
+        text = text.Trim();
         if (text.Length == 0)
         {
             throw new TrackValidationException(
@@ -601,8 +652,8 @@ public sealed class TrackLoader
                     fileName, field, $"Every row must be text in quotes, but this one is {JsonText.Describe(element)}.");
             }
 
-            string row = element.GetString() ?? string.Empty;
-            if (row.Length == 0)
+            string? row = element.GetString();
+            if (string.IsNullOrEmpty(row))
             {
                 throw new TrackValidationException(fileName, field, "The row is empty.");
             }
@@ -637,10 +688,15 @@ public sealed class TrackLoader
     }
 
     /// <summary>True if the cells form one contiguous row or column.</summary>
-    private static bool IsStraightUnbrokenLine(IReadOnlyList<GridPosition> cells) => FirstCellOffLineIndex(cells) < 0;
+    private static bool IsStraightUnbrokenLine(IReadOnlyList<GridPosition> cells)
+    {
+        return FirstCellOffLineIndex(cells) < 0;
+    }
 
-    private static GridPosition FirstCellOffLine(IReadOnlyList<GridPosition> cells) =>
-        cells[FirstCellOffLineIndex(cells)];
+    private static GridPosition FirstCellOffLine(IReadOnlyList<GridPosition> cells)
+    {
+        return cells[FirstCellOffLineIndex(cells)];
+    }
 
     private static int FirstCellOffLineIndex(IReadOnlyList<GridPosition> cells)
     {
@@ -653,9 +709,16 @@ public sealed class TrackLoader
         bool alongRow = cells[1].Row == first.Row;
         for (int index = 1; index < cells.Count; index++)
         {
-            GridPosition expected = alongRow
-                ? new GridPosition(first.Col + index, first.Row)
-                : new GridPosition(first.Col, first.Row + index);
+            GridPosition expected;
+            if (alongRow)
+            {
+                expected = new GridPosition(first.Col + index, first.Row);
+            }
+            else
+            {
+                expected = new GridPosition(first.Col, first.Row + index);
+            }
+
             if (cells[index] != expected)
             {
                 return index;
@@ -737,11 +800,20 @@ public sealed class TrackLoader
         }
     }
 
-    private static string ToPlatformPath(string relativePath) =>
-        string.Join(Path.DirectorySeparatorChar, relativePath.Split('/', '\\'));
+    private static string ToPlatformPath(string relativePath)
+    {
+        return string.Join(Path.DirectorySeparatorChar, relativePath.Split('/', '\\'));
+    }
 
-    private static string Show(char symbol) =>
-        char.IsControl(symbol) || (char.IsWhiteSpace(symbol) && symbol != ' ')
-            ? $"U+{(int)symbol:X4}"
-            : $"'{symbol}'";
+    private static string Show(char symbol)
+    {
+        if (char.IsControl(symbol) || (char.IsWhiteSpace(symbol) && symbol != ' '))
+        {
+            return $"U+{(int)symbol:X4}";
+        }
+        else
+        {
+            return $"'{symbol}'";
+        }
+    }
 }

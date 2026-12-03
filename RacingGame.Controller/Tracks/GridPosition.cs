@@ -4,5 +4,8 @@ namespace RacingGame.Controller.Tracks;
 public readonly record struct GridPosition(int Col, int Row)
 {
     /// <inheritdoc />
-    public override string ToString() => $"(col {Col}, row {Row})";
+    public override string ToString()
+    {
+        return $"(col {Col}, row {Row})";
+    }
 }

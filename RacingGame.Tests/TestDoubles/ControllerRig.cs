@@ -18,9 +18,19 @@ public sealed class ControllerRig
 
     public ControllerRig(GameControllerOptions? options = null, string? tracksFolder = null, string? progressFile = null)
     {
-        options = (options ?? new GameControllerOptions()) with
+        if (options is null)
         {
-            TracksFolder = tracksFolder ?? TestTracks.Folder,
+            options = new GameControllerOptions();
+        }
+
+        if (tracksFolder is null)
+        {
+            tracksFolder = TestTracks.Folder;
+        }
+
+        options = options with
+        {
+            TracksFolder = tracksFolder,
             ProgressFile = progressFile,
         };
         _countdownSeconds = options.CountdownSeconds;
@@ -60,19 +70,22 @@ public sealed class ControllerRig
     public GameController Controller { get; }
 
     /// <summary>Every event, in order: "State A>B", "Frame", "Lap n", "WallHit", or an error severity.</summary>
-    public List<string> Log { get; } = new();
+    public List<string> Log { get; } = new List<string>();
 
-    public List<GameStateChangedEventArgs> StateChanges { get; } = new();
+    public List<GameStateChangedEventArgs> StateChanges { get; } = new List<GameStateChangedEventArgs>();
 
-    public List<RaceSnapshot> Frames { get; } = new();
+    public List<RaceSnapshot> Frames { get; } = new List<RaceSnapshot>();
 
-    public List<LapCompletedEventArgs> Laps { get; } = new();
+    public List<LapCompletedEventArgs> Laps { get; } = new List<LapCompletedEventArgs>();
 
-    public List<WallHitEventArgs> WallHits { get; } = new();
+    public List<WallHitEventArgs> WallHits { get; } = new List<WallHitEventArgs>();
 
-    public List<ControllerErrorEventArgs> Errors { get; } = new();
+    public List<ControllerErrorEventArgs> Errors { get; } = new List<ControllerErrorEventArgs>();
 
-    public RaceSnapshot LastFrame => Frames[^1];
+    public RaceSnapshot LastFrame
+    {
+        get { return Frames[Frames.Count - 1]; }
+    }
 
     /// <summary>Lets time pass as ticks of exactly one step each. Nothing happens while the source is stopped.</summary>
     public void RunSteps(int steps)
@@ -83,7 +96,10 @@ public sealed class ControllerRig
         }
     }
 
-    public void RunSeconds(double seconds) => RunSteps((int)Math.Round(seconds * StepsPerSecond));
+    public void RunSeconds(double seconds)
+    {
+        RunSteps((int)Math.Round(seconds * StepsPerSecond));
+    }
 
     /// <summary>Starts a level and sits through the countdown: the game is Racing with the clock at zero.</summary>
     public void StartRace(int levelNumber = 1)

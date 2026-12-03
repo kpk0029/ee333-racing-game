@@ -9,7 +9,10 @@ public class GameControllerClockTests
     private const double Step = ControllerRig.Step;
     private const int LimitSteps = (int)TestTracks.TimeLimitSeconds * ControllerRig.StepsPerSecond;
 
-    private static GameControllerOptions NoCountdown => new() { CountdownSeconds = 0.0 };
+    private static GameControllerOptions NoCountdown
+    {
+        get { return new GameControllerOptions { CountdownSeconds = 0.0 }; }
+    }
 
     [Fact]
     public void Countdown_LastsExactlyThreeSeconds()
@@ -126,7 +129,7 @@ public class GameControllerClockTests
 
         Assert.Equal(GameState.Paused, rig.Controller.State);
         Assert.False(rig.Ticks.IsRunning);
-        RaceSnapshot atPause = rig.StateChanges[^1].Snapshot!;
+        RaceSnapshot atPause = rig.StateChanges[rig.StateChanges.Count - 1].Snapshot!;
         Assert.Equal(GameState.Paused, atPause.State);
         Assert.Equal(2.0, atPause.ElapsedSeconds, 9);
 
@@ -220,7 +223,7 @@ public class GameControllerClockTests
         Assert.False(rig.Ticks.IsRunning);
         Assert.Equal(new[] { "State Racing>Failed", "Frame" }, rig.Log);
 
-        RaceSnapshot atFailure = rig.StateChanges[^1].Snapshot!;
+        RaceSnapshot atFailure = rig.StateChanges[rig.StateChanges.Count - 1].Snapshot!;
         Assert.Equal(GameState.Failed, atFailure.State);
         Assert.True(atFailure.ElapsedSeconds > atFailure.TimeLimitSeconds);
         Assert.Equal(0.0, atFailure.RemainingSeconds);
@@ -290,8 +293,8 @@ public class GameControllerClockTests
         Assert.Equal(
             new[] { "State Racing>Failed", "Frame", "State Failed>Countdown", "Frame" },
             rig.Log);
-        Assert.Equal(GameState.Failed, rig.Frames[^2].State);
-        Assert.Equal(GameState.Countdown, rig.Frames[^1].State);
+        Assert.Equal(GameState.Failed, rig.Frames[rig.Frames.Count - 2].State);
+        Assert.Equal(GameState.Countdown, rig.Frames[rig.Frames.Count - 1].State);
         Assert.Equal(GameState.Countdown, rig.Controller.State);
         Assert.True(rig.Ticks.IsRunning);
     }

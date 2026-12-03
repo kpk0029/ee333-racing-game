@@ -10,10 +10,15 @@ namespace RacingGame.Tests.Persistence;
 /// </summary>
 public class TrackLoaderGridTests
 {
-    private static TrackLoadResult Parse(TrackFileBuilder file) => new TrackLoader().Parse(file.Build(), "test.json");
+    private static TrackLoadResult Parse(TrackFileBuilder file)
+    {
+        return new TrackLoader().Parse(file.Build(), "test.json");
+    }
 
-    private static TrackValidationException Fail(TrackFileBuilder file) =>
-        Assert.Throws<TrackValidationException>(() => Parse(file));
+    private static TrackValidationException Fail(TrackFileBuilder file)
+    {
+        return Assert.Throws<TrackValidationException>(() => Parse(file));
+    }
 
     // ----- shape and characters
 

@@ -100,11 +100,20 @@ public class GameControllerFlowTests
                 break;
         }
 
-        GameState expected = target ?? state;
+        GameState expected;
+        if (target is null)
+        {
+            expected = state;
+        }
+        else
+        {
+            expected = target.Value;
+        }
+
         Assert.Equal(expected, rig.Controller.State);
 
         // The tick source runs exactly when there is something to simulate.
-        Assert.Equal(expected is GameState.Countdown or GameState.Racing, rig.Ticks.IsRunning);
+        Assert.Equal(expected == GameState.Countdown || expected == GameState.Racing, rig.Ticks.IsRunning);
 
         if (target is null)
         {
@@ -275,7 +284,7 @@ public class GameControllerFlowTests
         rig.Controller.ReturnToMenu();
 
         Assert.Equal(GameState.MainMenu, rig.Controller.State);
-        Assert.Null(rig.StateChanges[^1].Snapshot);
+        Assert.Null(rig.StateChanges[rig.StateChanges.Count - 1].Snapshot);
 
         // Even if something else keeps the tick source running, the menu simulates nothing.
         rig.Ticks.Start();

@@ -96,9 +96,24 @@ internal static class ProgressReport
             new ScriptedTickSource(), new GameControllerOptions { ProgressFile = progressFile });
         foreach (LevelInfo level in controller.Levels)
         {
-            string lockText = level.IsUnlocked ? "unlocked" : "locked  ";
-            string best = level.BestTimeSeconds is double seconds ? $"best {seconds:0.000} s" : "no best time";
-            string file = level.IsAvailable ? string.Empty : "  (no usable track file yet)";
+            string lockText = "locked  ";
+            if (level.IsUnlocked)
+            {
+                lockText = "unlocked";
+            }
+
+            string best = "no best time";
+            if (level.BestTimeSeconds is double seconds)
+            {
+                best = $"best {seconds:0.000} s";
+            }
+
+            string file = string.Empty;
+            if (!level.IsAvailable)
+            {
+                file = "  (no usable track file yet)";
+            }
+
             Console.WriteLine($"      level {level.Number}  {lockText}  {best}{file}");
         }
 
@@ -119,8 +134,14 @@ internal static class ProgressReport
 
         ProgressLoadResult loaded = repository.Load();
         Console.WriteLine($"      {loaded.Outcome}: {loaded.Problem}");
-        Console.WriteLine(
-            $"      kept as {loaded.BackupFileName ?? "(nothing)"}, progress back to level {loaded.Progress.HighestEarnedLevel}");
+
+        string keptAs = "(nothing)";
+        if (loaded.BackupFileName is not null)
+        {
+            keptAs = loaded.BackupFileName;
+        }
+
+        Console.WriteLine($"      kept as {keptAs}, progress back to level {loaded.Progress.HighestEarnedLevel}");
 
         return loaded.Outcome == ProgressLoadOutcome.Reset
             && loaded.BackupFileName == repository.FileName + ProgressRepository.BackupSuffix
@@ -139,7 +160,7 @@ internal static class ProgressReport
                 Directory.Delete(folder, recursive: true);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         {
             // A scratch folder left in the temp folder is harmless.
         }
